@@ -233,7 +233,7 @@ Protection by a fungicide applied on `dates` (days): a multiplier of the force o
 application and `decay` (days) the e-folding time of its residual activity. Compose it with the
 weather, e.g. `weather = t -> beta_response(T(t)) * schedule(t)`, and put the dates in `tstops`.
 """
-struct FungicideSchedule
+struct FungicideSchedule <: AbstractEcologicalAction
     dates::Vector{Float64}
     efficacy::Float64
     decay::Float64

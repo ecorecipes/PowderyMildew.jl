@@ -6,5 +6,6 @@ using PowderyMildew
     include("test_leaf_model.jl")
     include("test_spatial.jl")
     include("test_interventions.jl")
+    include("test_interfaces.jl")
     include("test_docstrings.jl")
 end

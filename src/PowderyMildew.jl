@@ -11,10 +11,12 @@ module PowderyMildew
 
 using CommonSolve: CommonSolve, solve
 using Distributions: Binomial, logpdf
+using EcologicalInterfaces: EcologicalInterfaces, AbstractEcologicalAction, NoIntervention
 using LinearAlgebra: cholesky
 using LogExpFunctions: logistic
 using OrdinaryDiffEqTsit5: Tsit5
 using OrdinaryDiffEqVerner: Vern9
+using Random: Random, AbstractRNG
 using SciMLBase: SciMLBase, ODEProblem
 using SparseArrays: sparse
 
@@ -32,5 +34,6 @@ include("errors.jl")
 include("hamelin.jl")
 include("leaf_model.jl")
 include("spatial.jl")
+include("interfaces.jl")
 
 end
