@@ -25,6 +25,7 @@ CommonSolve.solve
 MildewSolution
 leaf_area
 visible_incidence
+infected_area
 winter_inoculum
 ```
 
