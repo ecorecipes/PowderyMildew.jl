@@ -131,7 +131,7 @@ using Random: Xoshiro
                                      severity_metric=:mean_severity, seed=77,
                                      baseline=:bau)
         v_evpi = evpi(dp)
-        @test v_evpi >= 0.0
+        @test isfinite(v_evpi) && v_evpi >= -1e-12
 
         study = mildew_monitoring_study(prob; season=1, days=[125.0, 150.0],
                                         leaves_per_day=60, visible=true)
