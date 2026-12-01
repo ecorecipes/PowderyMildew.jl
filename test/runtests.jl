@@ -7,5 +7,7 @@ using PowderyMildew
     include("test_spatial.jl")
     include("test_interventions.jl")
     include("test_interfaces.jl")
+    include("test_decision_analysis.jl")
     include("test_docstrings.jl")
+    include("test_aqua.jl")
 end

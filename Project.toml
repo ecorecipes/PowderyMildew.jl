@@ -16,10 +16,19 @@ SciMLBase = "0bca4576-84f4-4d90-8ffe-ffa030f20462"
 SparseArrays = "2f01184e-e22b-5df5-ae63-d93ebab69eaf"
 
 [sources]
+DecisionAnalysis = {url = "https://github.com/ecorecipes/DecisionAnalysis.jl"}
 EcologicalInterfaces = {url = "https://github.com/ecorecipes/EcologicalInterfaces.jl"}
 
+[weakdeps]
+DecisionAnalysis = "6a9d793e-d09c-4461-8cb4-55c12d181024"
+
+[extensions]
+PowderyMildewDecisionAnalysisExt = "DecisionAnalysis"
+
 [compat]
+Aqua = "0.8"
 CommonSolve = "0.2.14"
+DecisionAnalysis = "0.1"
 Distributions = "0.25.133"
 EcologicalInterfaces = "0.1"
 LinearAlgebra = "1"
@@ -33,7 +42,9 @@ Test = "1"
 julia = "1.13"
 
 [extras]
+Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
+DecisionAnalysis = "6a9d793e-d09c-4461-8cb4-55c12d181024"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Test"]
+test = ["Aqua", "DecisionAnalysis", "Test"]
