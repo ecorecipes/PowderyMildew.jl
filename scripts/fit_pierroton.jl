@@ -159,13 +159,15 @@ mkpath(OUT)
 # ---- options --------------------------------------------------------------------------------
 const VARIANT = length(ARGS) ≥ 2 ? ARGS[2] : "base"
 const OPTIONS = Set(split(VARIANT, '+'))
-const KNOWN = ["base",
-               "winter", "ext2", "epsilon", "tauprior", "spread", "efficacy", "effyear", "decayyear",
-               "shed", "severity", "drought", "power", "late", "shoots", "sizes", "mean2010",
-               "humidity", "humsummer", "humcap", "rain", "rain5", "rainlog", "wetrelease",
-               "dates", "gap", "june2011", "presence",
-               "cluster", "plotyear", "plot", "yearsd",
-               "hold2009", "hold2010", "hold2011", "lm"]   # and fix_<name>=<value>
+const KNOWN = [
+    "base",
+    "winter", "ext2", "epsilon", "tauprior", "spread", "efficacy", "effyear", "decayyear",
+    "shed", "severity", "drought", "power", "late", "shoots", "sizes", "mean2010",
+    "humidity", "humsummer", "humcap", "rain", "rain5", "rainlog", "wetrelease",
+    "dates", "gap", "june2011", "presence",
+    "cluster", "plotyear", "plot", "yearsd",
+    "hold2009", "hold2010", "hold2011", "lm",
+]   # and fix_<name>=<value>
 for o in OPTIONS
     o in KNOWN || startswith(o, "fix_") || error("unknown option \"$o\" in variant $VARIANT")
 end
@@ -209,12 +211,12 @@ end
 const GAP = has("gap") ? 7 : 1
 # with "june2011", both undated 2011 scores no later than 20 June (day 171), when the third flush
 # was noted (an assumption: there is no third-shoot score, as if scoring came before that flush)
-const LATEST = has("june2011") ? Dict("oid3_11" => 171, "oid4_11" => 171) : Dict{String,Int}()
+const LATEST = has("june2011") ? Dict("oid3_11" => 171, "oid4_11" => 171) : Dict{String, Int}()
 
 # ---- helpers --------------------------------------------------------------------------------
 logistic(x) = 1 / (1 + exp(-x))
 logit(x) = log(x / (1 - x))
-lg(x) = logit(clamp(x, 1e-4, 1 - 1e-4))   # the logit of a score, kept off 0 and 1
+lg(x) = logit(clamp(x, 1.0e-4, 1 - 1.0e-4))   # the logit of a score, kept off 0 and 1
 cloglog(p) = log(-log1p(-p))
 doy(y, m, d) = dayofyear(Date(y, m, d))
 
@@ -240,40 +242,62 @@ const YEARS = (2009, 2010, 2011)
 const TREATMENTS = ("L", "M", "H")
 const SCORE_ROWS = readcsv(joinpath(DATA, "plot_scores.csv"))
 # the dated percent scores (six a year)
-const obs = [(year = parse(Int, r["year"]), day = dayofyear(Date(r["date"])), treatment = r["treatment"],
-              plot = parse(Int, r["plot"]), mean = parse(Float64, r["mean"]) / 100, n = parse(Int, r["n"]))
-             for r in SCORE_ROWS if r["date_known"] == "1" && r["kind"] == "percent"]
+const obs = [
+    (
+        year = parse(Int, r["year"]), day = dayofyear(Date(r["date"])), treatment = r["treatment"],
+        plot = parse(Int, r["plot"]), mean = parse(Float64, r["mean"]) / 100, n = parse(Int, r["n"]),
+    )
+        for r in SCORE_ROWS if r["date_known"] == "1" && r["kind"] == "percent"
+]
 @assert length(obs) == 54
 # the undated whole-seedling scores, two a year between the dated first-flush and final scores
-const UNDATED_COLUMNS = Dict(2009 => ("oid2_09", "oid3_09"), 2010 => ("oid3_10", "oid4_10"),
-                             2011 => ("oid3_11", "oid4_11"))
+const UNDATED_COLUMNS = Dict(
+    2009 => ("oid2_09", "oid3_09"), 2010 => ("oid3_10", "oid4_10"),
+    2011 => ("oid3_11", "oid4_11")
+)
 const WINDOW = Dict(y => extrema(o.day for o in obs if o.year == y) for y in YEARS)
 # scores with a second-shoot companion (oid3P2_10, oid4P2_11) come after that flush was noted
 const EARLIEST = Dict("oid3_10" => doy(2010, 6, 15), "oid4_11" => doy(2011, 5, 24))
-const undated = [(year = parse(Int, r["year"]), column = String(r["column"]), treatment = r["treatment"],
-                  plot = parse(Int, r["plot"]), mean = parse(Float64, r["mean"]) / 100)
-                 for r in SCORE_ROWS if r["column"] in Iterators.flatten(values(UNDATED_COLUMNS))]
+const undated = [
+    (
+        year = parse(Int, r["year"]), column = String(r["column"]), treatment = r["treatment"],
+        plot = parse(Int, r["plot"]), mean = parse(Float64, r["mean"]) / 100,
+    )
+        for r in SCORE_ROWS if r["column"] in Iterators.flatten(values(UNDATED_COLUMNS))
+]
 @assert length(undated) == 54
 # per-shoot scores ("shoots"): column => (whole-seedling companion, cohort)
 const SHOOT_COLUMNS = Dict("oid3P1_10" => ("oid3_10", 1), "oid3P2_10" => ("oid3_10", 2), "oid4P2_11" => ("oid4_11", 2))
 const REPLACED = SHOOTS ? Set(["oid3_10"]) : Set{String}()
-const shoot = [(year = parse(Int, r["year"]), column = String(r["column"]), paired = SHOOT_COLUMNS[r["column"]][1],
-                cohort = SHOOT_COLUMNS[r["column"]][2], treatment = r["treatment"], plot = parse(Int, r["plot"]),
-                mean = parse(Float64, r["mean"]) / 100)
-               for r in SCORE_ROWS if SHOOTS && haskey(SHOOT_COLUMNS, r["column"])]
+const shoot = [
+    (
+        year = parse(Int, r["year"]), column = String(r["column"]), paired = SHOOT_COLUMNS[r["column"]][1],
+        cohort = SHOOT_COLUMNS[r["column"]][2], treatment = r["treatment"], plot = parse(Int, r["plot"]),
+        mean = parse(Float64, r["mean"]) / 100,
+    )
+        for r in SCORE_ROWS if SHOOTS && haskey(SHOOT_COLUMNS, r["column"])
+]
 @assert length(shoot) == (SHOOTS ? 27 : 0)
 # early presence scores ("presence"): the share of seedlings with any mildew, continuity-corrected
-const presence = [(year = parse(Int, r["year"]), column = String(r["column"]), treatment = r["treatment"],
-                   plot = parse(Int, r["plot"]), p = clamp(parse(Float64, r["mean"]), 0.5 / parse(Int, r["n"]),
-                                                          1 - 0.5 / parse(Int, r["n"])))
-                  for r in SCORE_ROWS if PRESENCE && r["kind"] == "presence" && parse(Int, r["year"]) in YEARS]
+const presence = [
+    (
+        year = parse(Int, r["year"]), column = String(r["column"]), treatment = r["treatment"],
+        plot = parse(Int, r["plot"]), p = clamp(
+            parse(Float64, r["mean"]), 0.5 / parse(Int, r["n"]),
+            1 - 0.5 / parse(Int, r["n"])
+        ),
+    )
+        for r in SCORE_ROWS if PRESENCE && r["kind"] == "presence" && parse(Int, r["year"]) in YEARS
+]
 @assert length(presence) == (PRESENCE ? 18 : 0)
 # the presence link cloglog p = a + b log v: least squares over every 2009-2011 percent scoring
 # (whole seedling or one shoot) with 0 < p < 1, p = 1 - zeros/n and v the plot's mean score
-const PRESENCE_LINK = let pts = [(log(parse(Float64, r["mean"]) / 100), cloglog(1 - parse(Int, r["zeros"]) / parse(Int, r["n"])))
-                                 for r in SCORE_ROWS
-                                 if parse(Int, r["year"]) in YEARS && startswith(r["kind"], "percent") &&
-                                    0 < parse(Int, r["zeros"]) < parse(Int, r["n"]) && parse(Float64, r["mean"]) > 0]
+const PRESENCE_LINK = let pts = [
+        (log(parse(Float64, r["mean"]) / 100), cloglog(1 - parse(Int, r["zeros"]) / parse(Int, r["n"])))
+            for r in SCORE_ROWS
+            if parse(Int, r["year"]) in YEARS && startswith(r["kind"], "percent") &&
+            0 < parse(Int, r["zeros"]) < parse(Int, r["n"]) && parse(Float64, r["mean"]) > 0
+    ]
     x, y = first.(pts), last.(pts)
     b = sum((x .- mean(x)) .* (y .- mean(y))) / sum(abs2, x .- mean(x))
     (a = mean(y) - b * mean(x), b = b, n = length(pts))
@@ -295,7 +319,7 @@ const CAPACITY = 100.0
 function extraterrestrial(J; latitude = deg2rad(44.747))   # mm/day equivalent
     dr, dec = 1 + 0.033cos(2π * J / 365), 0.409sin(2π * J / 365 - 1.39)
     ωs = acos(-tan(latitude) * tan(dec))
-    return 0.408 * 24 * 60 / π * 0.0820 * dr * (ωs * sin(latitude) * sin(dec) + cos(latitude) * cos(dec) * sin(ωs))
+    return 0.408 * 24 * 60 / π * 0.082 * dr * (ωs * sin(latitude) * sin(dec) + cos(latitude) * cos(dec) * sin(ωs))
 end
 const DEFICIT = let S = CAPACITY, out = Dict(y => Float64[] for y in YEARS)
     for r in WEATHER_ROWS
@@ -317,20 +341,26 @@ const phen = readcsv(joinpath(DATA, "plot_phenology.csv"))
 # scoring day if it is already reached then)
 function score_day(year, level = 2)
     orders = sort(unique(parse(Int, r["order"]) for r in phen if r["year"] == string(year)))
-    m = [mean(parse(Float64, r["mean"]) for r in phen if r["year"] == string(year) && r["order"] == string(k))
-         for k in orders]
+    m = [
+        mean(parse(Float64, r["mean"]) for r in phen if r["year"] == string(year) && r["order"] == string(k))
+            for k in orders
+    ]
     k = findfirst(≥(level), m)
     wednesday15 = year == 2010 ? doy(2010, 4, 14) : doy(2011, 4, 13)
     k == 1 && return Float64(wednesday15)
     frac = (level - m[k - 1]) / (m[k] - m[k - 1])
     return wednesday15 + 7 * (orders[k - 1] - 1 + frac)
 end
-const FLUSH = Dict(2009 => FlushProduction([145.0, 190.0], [10.0, 10.0], [0.6, 0.4]),
-                   2010 => FlushProduction([score_day(2010), 160.0, 200.0], [5.0, 8.0, 8.0], [0.5, 0.3, 0.2]),
-                   2011 => FlushProduction([score_day(2011), 140.0, 171.0], [5.0, 6.0, 8.0], [0.5, 0.3, 0.2]))
+const FLUSH = Dict(
+    2009 => FlushProduction([145.0, 190.0], [10.0, 10.0], [0.6, 0.4]),
+    2010 => FlushProduction([score_day(2010), 160.0, 200.0], [5.0, 8.0, 8.0], [0.5, 0.3, 0.2]),
+    2011 => FlushProduction([score_day(2011), 140.0, 171.0], [5.0, 6.0, 8.0], [0.5, 0.3, 0.2])
+)
 # for two cohorts: the first flush (2009, emergence) and the later flushes
-cohorts_of(f) = (FlushProduction(f.dates[1:1], f.spreads[1:1], f.sizes[1:1]),
-                 FlushProduction(f.dates[2:end], f.spreads[2:end], f.sizes[2:end]))
+cohorts_of(f) = (
+    FlushProduction(f.dates[1:1], f.spreads[1:1], f.sizes[1:1]),
+    FlushProduction(f.dates[2:end], f.spreads[2:end], f.sizes[2:end]),
+)
 # the year's flushes, with "sizes" the fitted share s of the later flushes (sizes 1 - s, 0.6s, 0.4s)
 function flushes(q, y)
     f = FLUSH[y]
@@ -340,12 +370,16 @@ function flushes(q, y)
 end
 # Fungicide (L): first application and the weeks of all applications.
 fungicide_days(first, w0, weeks) = [first + 7.0 * (w - w0) for w in weeks]
-const FUNGICIDE = Dict(2009 => fungicide_days(doy(2009, 6, 22), 25, (25, 28, 30, 32, 35, 37)),
-                       2010 => fungicide_days(doy(2010, 6, 1), 22, (22, 27, 30, 31, 34, 39)),
-                       2011 => fungicide_days(doy(2011, 5, 27), 21, (21, 23, 25, 27, 30, 31, 33, 35, 39)))
+const FUNGICIDE = Dict(
+    2009 => fungicide_days(doy(2009, 6, 22), 25, (25, 28, 30, 32, 35, 37)),
+    2010 => fungicide_days(doy(2010, 6, 1), 22, (22, 27, 30, 31, 34, 39)),
+    2011 => fungicide_days(doy(2011, 5, 27), 21, (21, 23, 25, 27, 30, 31, 33, 35, 39))
+)
 # Added inoculum (H).
-const INOCULATION = Dict(2009 => [doy(2009, 6, 19)], 2010 => [doy(2010, 5, 11), doy(2010, 6, 24)],
-                         2011 => [doy(2011, 4, 20), doy(2011, 4, 28)])
+const INOCULATION = Dict(
+    2009 => [doy(2009, 6, 19)], 2010 => [doy(2010, 5, 11), doy(2010, 6, 24)],
+    2011 => [doy(2011, 4, 20), doy(2011, 4, 28)]
+)
 # Latent development in degree-days above LATENT_BASE (°C, an assumption), with the 7-day latent
 # period reached at 20 °C: about 10 days at 15 °C.
 const LATENT_BASE = 5.0
@@ -391,22 +425,26 @@ const BLOCKS = [
     ParamBlock(SIZES, ["later_2010", "later_2011"], logistic, [0.0, 0.0], (x, θ) -> 0.5 * sum(abs2, x ./ 1.5)),
     ParamBlock(EPSILON, ["epsilon"], logistic, [logit(0.05)], (x, θ) -> 0.5 * ((x[1] - logit(0.05)) / 1.5)^2),
     ParamBlock(TAUPRIOR, String[], Function[], Float64[], (x, θ) -> 0.5 * ((θ[5] - log(12.0)) / 0.35)^2),
-    ParamBlock(SPREAD, ["cover0", "cover_rate"], [logistic, exp], [logit(0.3), log(0.03)],
-               (x, θ) -> 0.5 * ((x[1] - logit(0.3)) / 1.5)^2 + 0.5 * ((x[2] - log(0.03)) / 1.5)^2),
+    ParamBlock(
+        SPREAD, ["cover0", "cover_rate"], [logistic, exp], [logit(0.3), log(0.03)],
+        (x, θ) -> 0.5 * ((x[1] - logit(0.3)) / 1.5)^2 + 0.5 * ((x[2] - log(0.03)) / 1.5)^2
+    ),
     ParamBlock(EFFICACY, ["efficacy"], logistic, [logit(0.9)], (x, θ) -> 0.5 * ((x[1] - logit(0.9)) / 1.5)^2),
     ParamBlock(HUMID, ["humidity"], identity, [0.0], (x, θ) -> 0.5 * x[1]^2),
     ParamBlock(RAIN, ["rain"], identity, [0.0], (x, θ) -> 0.5 * (x[1] / 1.5)^2),
     ParamBlock(WETREL, ["dry_release"], logistic, [logit(0.9)], (x, θ) -> 0.5 * (x[1] / 1.5)^2),
     ParamBlock(PRESENCE, ["presence_sd"], exp, [log(0.5)], (x, θ) -> 0.5 * (x[1] - log(0.5))^2),
     ParamBlock(EXT2, ["ext_2010_11"], exp, [0.0], (x, θ) -> 0.5 * (x[1] / 2)^2),
-    ParamBlock(EFFYEAR, ["efficacy_2009", "efficacy_2010", "efficacy_2011"], logistic, fill(logit(0.95), 3),
-               (x, θ) -> 0.5 * sum(abs2, (x .- logit(0.9)) ./ 1.5)),
+    ParamBlock(
+        EFFYEAR, ["efficacy_2009", "efficacy_2010", "efficacy_2011"], logistic, fill(logit(0.95), 3),
+        (x, θ) -> 0.5 * sum(abs2, (x .- logit(0.9)) ./ 1.5)
+    ),
     ParamBlock(DECAYYEAR, ["decay_ratio_2010", "decay_ratio_2011"], exp, [0.0, 0.0], (x, θ) -> 0.5 * sum(abs2, x)),
     ParamBlock(GROUPED, [CLUSTER ? "cluster_sd" : "plot_sd"], exp, [log(0.3)], (x, θ) -> 0.5 * ((x[1] - log(0.3)) / 1.5)^2),
     ParamBlock(YEARSD, ["year_sd"], exp, [log(0.3)], (x, θ) -> 0.5 * ((x[1] - log(0.3)) / 1.5)^2),
 ]
 # the enabled blocks and their positions in θ
-const ACTIVE = let k = length(CORE_NAMES), out = Tuple{ParamBlock,UnitRange{Int}}[]
+const ACTIVE = let k = length(CORE_NAMES), out = Tuple{ParamBlock, UnitRange{Int}}[]
     for b in BLOCKS
         b.on || continue
         push!(out, (b, (k + 1):(k + length(b.names))))
@@ -419,12 +457,14 @@ const SHOWN = Function[CORE_SHOWN; (b.shown for (b, _) in ACTIVE)...]
 const AT = Dict(name => k for (k, name) in enumerate(NAMES))   # a parameter's position in θ
 
 # "fix_<name>=<value>": the held parameters' positions in θ and values; the rest are optimised
-const FIXED = Dict(begin
-                       name, value = split(o[5:end], '=')
-                       k = findfirst(==(name), NAMES)
-                       k === nothing && error("fix: no parameter $name in this variant")
-                       k => parse(Float64, value)
-                   end for o in OPTIONS if startswith(o, "fix_"))
+const FIXED = Dict(
+    begin
+        name, value = split(o[5:end], '=')
+        k = findfirst(==(name), NAMES)
+        k === nothing && error("fix: no parameter $name in this variant")
+        k => parse(Float64, value)
+    end for o in OPTIONS if startswith(o, "fix_")
+)
 const FREE = [k for k in eachindex(NAMES) if !haskey(FIXED, k)]
 function expand(φ)
     θ = zeros(eltype(φ), length(NAMES))
@@ -437,22 +477,24 @@ end
 
 function unpack(θ)
     at(name) = θ[AT[name]]
-    return (b_c = exp(θ[1]), b_ext = exp(θ[2]), c_w = exp(θ[3]), efficacy = EFFICACY ? logistic(at("efficacy")) : 1.0,
-            dose = exp(θ[4]),
-            tau_s = exp(θ[5]), lag = θ[6], decay = exp(θ[7]), sd = exp(θ[8]),
-            winter = WINTER ? exp(at("winter_2011")) : 1.0,
-            shed = SHED ? exp(at("shed")) : DROUGHT ? exp(at("shed_drought")) : 0.0,
-            shed_severity = SEVERITY ? exp(at("shed_severity")) : 0.0, shed_power = POWER ? exp(at("shed_power")) : 1.0,
-            later = SIZES ? Dict(2010 => logistic(at("later_2010")), 2011 => logistic(at("later_2011"))) : Dict{Int,Float64}(),
-            epsilon = EPSILON ? logistic(at("epsilon")) : 0.05,
-            cover0 = SPREAD ? logistic(at("cover0")) : 1.0, cover_rate = SPREAD ? exp(at("cover_rate")) : 0.0,
-            humid = HUMID ? at("humidity") : 0.0, rain = RAIN ? at("rain") : 0.0,
-            dry_release = WETREL ? logistic(at("dry_release")) : 1.0, presence_sd = PRESENCE ? exp(at("presence_sd")) : 1.0,
-            ext_late = EXT2 ? exp(at("ext_2010_11")) : 1.0,
-            eff_year = EFFYEAR ? logistic.(θ[AT["efficacy_2009"]:AT["efficacy_2011"]]) : nothing,
-            decay_ratio = DECAYYEAR ? [1.0; exp.(θ[AT["decay_ratio_2010"]:AT["decay_ratio_2011"]])] : [1.0, 1.0, 1.0],
-            cluster = GROUPED ? exp(at(CLUSTER ? "cluster_sd" : "plot_sd")) : 0.0,
-            year_sd = YEARSD ? exp(at("year_sd")) : 0.0)
+    return (
+        b_c = exp(θ[1]), b_ext = exp(θ[2]), c_w = exp(θ[3]), efficacy = EFFICACY ? logistic(at("efficacy")) : 1.0,
+        dose = exp(θ[4]),
+        tau_s = exp(θ[5]), lag = θ[6], decay = exp(θ[7]), sd = exp(θ[8]),
+        winter = WINTER ? exp(at("winter_2011")) : 1.0,
+        shed = SHED ? exp(at("shed")) : DROUGHT ? exp(at("shed_drought")) : 0.0,
+        shed_severity = SEVERITY ? exp(at("shed_severity")) : 0.0, shed_power = POWER ? exp(at("shed_power")) : 1.0,
+        later = SIZES ? Dict(2010 => logistic(at("later_2010")), 2011 => logistic(at("later_2011"))) : Dict{Int, Float64}(),
+        epsilon = EPSILON ? logistic(at("epsilon")) : 0.05,
+        cover0 = SPREAD ? logistic(at("cover0")) : 1.0, cover_rate = SPREAD ? exp(at("cover_rate")) : 0.0,
+        humid = HUMID ? at("humidity") : 0.0, rain = RAIN ? at("rain") : 0.0,
+        dry_release = WETREL ? logistic(at("dry_release")) : 1.0, presence_sd = PRESENCE ? exp(at("presence_sd")) : 1.0,
+        ext_late = EXT2 ? exp(at("ext_2010_11")) : 1.0,
+        eff_year = EFFYEAR ? logistic.(θ[AT["efficacy_2009"]:AT["efficacy_2011"]]) : nothing,
+        decay_ratio = DECAYYEAR ? [1.0; exp.(θ[AT["decay_ratio_2010"]:AT["decay_ratio_2011"]])] : [1.0, 1.0, 1.0],
+        cluster = GROUPED ? exp(at(CLUSTER ? "cluster_sd" : "plot_sd")) : 0.0,
+        year_sd = YEARSD ? exp(at("year_sd")) : 0.0,
+    )
 end
 
 # release near budburst (Marçais et al. 2009); the fungicide's residual activity: median 10 days,
@@ -460,7 +502,7 @@ end
 # each option's (BLOCKS)
 function logprior(θ, q)
     lp = -0.5 * (q.lag / 15)^2 - 0.5 * ((θ[7] - log(10.0)) / 0.7)^2 -
-         0.5 * sum(abs2, (θ[1:5] .- log.([0.2, 0.005, 1.0, 1.0, 20.0])) ./ 3)
+        0.5 * sum(abs2, (θ[1:5] .- log.([0.2, 0.005, 1.0, 1.0, 20.0])) ./ 3)
     for (b, r) in ACTIVE
         lp -= b.prior(θ[r], θ)
     end
@@ -472,33 +514,47 @@ end
 # variants of fits 10-13, their optima (runs/pierroton_fit1[0-3]_*).
 function default_start()
     core = if UNDATED && WINTER
-        [-0.3198769484862051, -6.262513650703709, -2.7638127948248825, -1.6610414898299364, 2.6194371379575245,
-         -7.344399879501469, 2.6475266204658663, -0.11983558463385383]
+        [
+            -0.3198769484862051, -6.262513650703709, -2.7638127948248825, -1.6610414898299364, 2.6194371379575245,
+            -7.344399879501469, 2.6475266204658663, -0.11983558463385383,
+        ]
     elseif UNDATED
-        [-0.05027322394419971, -6.241311132277026, -1.6766906990844392, -1.467156260990763, 2.245497117133406,
-         -14.028218466298291, 2.235622150388756, -0.08804940452979772]
+        [
+            -0.05027322394419971, -6.241311132277026, -1.6766906990844392, -1.467156260990763, 2.245497117133406,
+            -14.028218466298291, 2.235622150388756, -0.08804940452979772,
+        ]
     else
-        [-0.050825674964122325, -6.195781043528346, -1.7499149460273897, -1.2983793059662951,
-         2.2350727981292726, -12.223854149725843, 2.4289737677520136, 0.0750593311357487]
+        [
+            -0.050825674964122325, -6.195781043528346, -1.7499149460273897, -1.2983793059662951,
+            2.2350727981292726, -12.223854149725843, 2.4289737677520136, 0.0750593311357487,
+        ]
     end
     θ = [core; (b.start for (b, _) in ACTIVE)...]
     UNDATED && WINTER && (θ[AT["winter_2011"]] = 1.9212111431795236)
     shedding = SHED || SEVERITY || DROUGHT
     if SHOOTS && UNDATED && WINTER && !shedding   # fit 12 (pierroton_fit12_shoots)
-        θ[1:9] = [0.1350585576810398, -6.556696462460295, -3.4911550441787256, -2.136159349058975, 2.1734619326934452,
-                  -9.326002792648845, 2.390308990529697, 0.07156404061388498, 1.899343854954856]
+        θ[1:9] = [
+            0.1350585576810398, -6.556696462460295, -3.4911550441787256, -2.136159349058975, 2.1734619326934452,
+            -9.326002792648845, 2.390308990529697, 0.07156404061388498, 1.899343854954856,
+        ]
     end
     if SEVERITY && LATE && SHOOTS && UNDATED && WINTER && !SHED && !DROUGHT   # fit 11, late
-        θ[1:10] = [0.08873906110075355, -6.359842842405908, -2.997394889880566, -1.2616773924224822, 2.445459271591088,
-                   -7.383578925333428, 2.738274340389261, -0.14535722188626152, 1.7094265593500304, -2.7862709062711155]
+        θ[1:10] = [
+            0.08873906110075355, -6.359842842405908, -2.997394889880566, -1.2616773924224822, 2.445459271591088,
+            -7.383578925333428, 2.738274340389261, -0.14535722188626152, 1.7094265593500304, -2.7862709062711155,
+        ]
     elseif SEVERITY && UNDATED && WINTER && !SHED && !DROUGHT   # fit 10
-        θ[1:10] = [0.31759195163279214, -6.591071744648859, -3.04487710692643, -1.072858612183583, 2.588070829008947,
-                   -7.725750928580431, 3.1560008605176697, -0.16682358634763997, 1.5342647908926692, -2.9567556372800534]
+        θ[1:10] = [
+            0.31759195163279214, -6.591071744648859, -3.04487710692643, -1.072858612183583, 2.588070829008947,
+            -7.725750928580431, 3.1560008605176697, -0.16682358634763997, 1.5342647908926692, -2.9567556372800534,
+        ]
     end
     if SIZES && SHOOTS && UNDATED && WINTER && !(shedding || MEAN2010)   # fit 13, sizes
-        θ[1:11] = [-0.047388940120668376, -6.62623463164331, -3.3375413521401125, -2.504881154748258, 2.4567268288039066,
-                   -9.537665012058062, 2.461783358221106, 0.054063520809400925, 2.192505837616085, 1.0057833577270743,
-                   1.1583217813912703]
+        θ[1:11] = [
+            -0.047388940120668376, -6.62623463164331, -3.3375413521401125, -2.504881154748258, 2.4567268288039066,
+            -9.537665012058062, 2.461783358221106, 0.054063520809400925, 2.192505837616085, 1.0057833577270743,
+            1.1583217813912703,
+        ]
     end
     return θ
 end
@@ -526,33 +582,39 @@ function release_gate(q, y)
 end
 
 function simulate(q, treatment)
-    p = MildewParameters(; b_c = q.b_c, b_a = 1.0, b_ext = q.b_ext, tau_s = q.tau_s, K = 3, epsilon = q.epsilon,
-                         latent = 7.0, L = 3, gamma_I = 0.05, c_w = q.c_w, shed = q.shed,
-                         shed_severity = q.shed_severity, shed_power = q.shed_power, cohorts = TWO ? 2 : 1,
-                         cohort_shedding = LATE ? [0.0, 1.0] : TWO ? [1.0, 1.0] : [1.0], cover0 = q.cover0,
-                         cover_rate = q.cover_rate)
+    p = MildewParameters(;
+        b_c = q.b_c, b_a = 1.0, b_ext = q.b_ext, tau_s = q.tau_s, K = 3, epsilon = q.epsilon,
+        latent = 7.0, L = 3, gamma_I = 0.05, c_w = q.c_w, shed = q.shed,
+        shed_severity = q.shed_severity, shed_power = q.shed_power, cohorts = TWO ? 2 : 1,
+        cohort_shedding = LATE ? [0.0, 1.0] : TWO ? [1.0, 1.0] : [1.0], cover0 = q.cover0,
+        cover_rate = q.cover_rate
+    )
     forcings = map(YEARS) do y
         T = temperature[y]
         release = ReleaseHazard(; rate = 0.2, optimum = BUDBURST[y] + q.lag, curvature = -0.003, wet = release_gate(q, y))
-        spray = treatment == "L" ? FungicideSchedule(FUNGICIDE[y]; efficacy = EFFYEAR ? q.eff_year[y - 2008] : q.efficacy,
-                                                     decay = q.decay * q.decay_ratio[y - 2008]) : t -> 1.0
-        inoc = treatment == "H" ? [(d, q.dose) for d in INOCULATION[y]] : Tuple{Float64,Float64}[]
+        spray = treatment == "L" ? FungicideSchedule(
+                FUNGICIDE[y]; efficacy = EFFYEAR ? q.eff_year[y - 2008] : q.efficacy,
+                decay = q.decay * q.decay_ratio[y - 2008]
+            ) : t -> 1.0
+        inoc = treatment == "H" ? [(d, q.dose) for d in INOCULATION[y]] : Tuple{Float64, Float64}[]
         wet = moisture(q, y)
-        SeasonForcing(; tspan = TSPAN, production = TWO ? cohorts_of(flushes(q, y)) : flushes(q, y), release,
-                      weather = t -> beta_response(T(t)) * spray(t) * wet(t),
-                      development = t -> degree_day_rate(T(t); base = LATENT_BASE, reference = 20.0),
-                      shedding = DROUGHT ? DEFICIT[y] : t -> 1.0,
-                      # myclobutanil also suppresses chasmothecium formation on treated leaves;
-                      # the 2010 gate carries the 2010/11 winter factor (1 unless "winter")
-                      gate = t -> t ≥ 240 ? (y == 2010 ? q.winter : 1.0) * spray(t) : 0.0, inoculations = inoc,
-                      tstops = [DAYS; treatment == "L" ? FUNGICIDE[y] : Float64[]],
-                      external = y == 2009 ? 1.0 : q.ext_late)
+        SeasonForcing(;
+            tspan = TSPAN, production = TWO ? cohorts_of(flushes(q, y)) : flushes(q, y), release,
+            weather = t -> beta_response(T(t)) * spray(t) * wet(t),
+            development = t -> degree_day_rate(T(t); base = LATENT_BASE, reference = 20.0),
+            shedding = DROUGHT ? DEFICIT[y] : t -> 1.0,
+            # myclobutanil also suppresses chasmothecium formation on treated leaves;
+            # the 2010 gate carries the 2010/11 winter factor (1 unless "winter")
+            gate = t -> t ≥ 240 ? (y == 2010 ? q.winter : 1.0) * spray(t) : 0.0, inoculations = inoc,
+            tstops = [DAYS; treatment == "L" ? FUNGICIDE[y] : Float64[]],
+            external = y == 2009 ? 1.0 : q.ext_late
+        )
     end
     # every score, profile and plot reads whole days only, which tstops hit exactly, so saving only
     # those leaves every value unchanged and is about twice as fast
     prob = MildewProblem(p, collect(forcings), 0.0)
-    LM && return solve(prob; alg = PowderyMildew.Vern9(), abstol = 1e-14, reltol = 1e-11, saveat = SAVEDAYS, dense = false)
-    return solve(prob; abstol = 1e-9, reltol = 1e-7, saveat = SAVEDAYS, dense = false)
+    LM && return solve(prob; alg = PowderyMildew.Vern9(), abstol = 1.0e-14, reltol = 1.0e-11, saveat = SAVEDAYS, dense = false)
+    return solve(prob; abstol = 1.0e-9, reltol = 1.0e-7, saveat = SAVEDAYS, dense = false)
 end
 
 # A score is the percentage of leaf area infected: the covered share with "spread", otherwise the
@@ -577,10 +639,12 @@ end
 function fitted(q; pinned = nothing)
     sols = Dict(t => simulate(q, t) for t in TREATMENTS)
     pred = [seedling_score(sols[o.treatment], o.year - 2008, Float64(o.day), q) for o in obs]
-    res = (r = [lg(o.mean) - lg(m) for (o, m) in zip(obs, pred)], ry = [o.year for o in obs],
-           rt = [o.treatment for o in obs], rk = [o.plot for o in obs])
-    dates = Dict{String,Int}()
-    cand = Dict{Int,Any}()
+    res = (
+        r = [lg(o.mean) - lg(m) for (o, m) in zip(obs, pred)], ry = [o.year for o in obs],
+        rt = [o.treatment for o in obs], rk = [o.plot for o in obs],
+    )
+    dates = Dict{String, Int}()
+    cand = Dict{Int, Any}()
     if UNDATED
         for y in YEARS
             cand[y] = add_undated!(res, sols, q, y, dates, pinned)
@@ -604,12 +668,20 @@ function add_undated!(res, sols, q, y, dates, pinned)
     c1, c2 = UNDATED_COLUMNS[y]
     # with "shoots", each cohort's visible share; the shoot scores join their companion's day
     ys = [o for o in shoot if o.year == y]
-    cc = Dict((t, k) => [lg(score(sols[t], y - 2008, Float64(d); cohort = k)) for d in days]
-              for t in TREATMENTS, k in unique(o.cohort for o in ys))
-    ssr(c) = [sum((abs2(lg(o.mean) - curve[o.treatment][i]) for o in undated
-                   if o.column == c && !(c in REPLACED)); init = 0.0) +
-              sum((abs2(lg(o.mean) - cc[(o.treatment, o.cohort)][i]) for o in ys if o.paired == c); init = 0.0)
-              for i in eachindex(days)]
+    cc = Dict(
+        (t, k) => [lg(score(sols[t], y - 2008, Float64(d); cohort = k)) for d in days]
+            for t in TREATMENTS, k in unique(o.cohort for o in ys)
+    )
+    ssr(c) = [
+        sum(
+            (
+                abs2(lg(o.mean) - curve[o.treatment][i]) for o in undated
+                    if o.column == c && !(c in REPLACED)
+            ); init = 0.0
+        ) +
+            sum((abs2(lg(o.mean) - cc[(o.treatment, o.cohort)][i]) for o in ys if o.paired == c); init = 0.0)
+            for i in eachindex(days)
+    ]
     s1, s2 = ssr(c1), ssr(c2)
     for (s, c) in ((s1, c1), (s2, c2)), i in eachindex(days)
         days[i] < get(EARLIEST, c, 0) && (s[i] = Inf)
@@ -654,7 +726,7 @@ function grouped_days!(r, ry, rg, cand, dates, q)
         C = cand[y]
         mine = falses(length(r))
         foreach(e -> mine[e.pos] = true, C.entries)
-        base = Dict{Any,Vector{Float64}}()   # group => [S, Q, n] of the other residuals
+        base = Dict{Any, Vector{Float64}}()   # group => [S, Q, n] of the other residuals
         for i in eachindex(r)
             (mine[i] || (y != HOLD && ry[i] == HOLD)) && continue
             b = get!(base, rg[i], zeros(3))
@@ -688,6 +760,7 @@ function grouped_days!(r, ry, rg, cand, dates, q)
             r[e.pos] = e.v[e.col == 1 ? i1 : i2]
         end
     end
+    return
 end
 
 # "presence": each year's day profiled between leaf emergence (mean budburst score 1) and the first
@@ -698,8 +771,12 @@ function presence_residuals(sols, q, dates, pinned)
         ps = [o for o in presence if o.year == y]
         isempty(ps) && continue
         days = ceil(Int, score_day(y, 1)):(WINDOW[y][1] - GAP)
-        link = Dict(t => [PRESENCE_LINK.a + PRESENCE_LINK.b * log(max(seedling_score(sols[t], y - 2008, Float64(d), q), 1e-12))
-                          for d in days] for t in TREATMENTS)
+        link = Dict(
+            t => [
+                PRESENCE_LINK.a + PRESENCE_LINK.b * log(max(seedling_score(sols[t], y - 2008, Float64(d), q), 1.0e-12))
+                    for d in days
+            ] for t in TREATMENTS
+        )
         s = [sum(abs2(cloglog(o.p) - link[o.treatment][i]) for o in ps) for i in eachindex(days)]
         i = pinned === nothing ? argmin(s) : findfirst(==(pinned[first(ps).column]), days)
         dates[first(ps).column] = days[i]
@@ -736,7 +813,7 @@ function year_nll(r, σ, s)
         a = S * exp(-2δ) / σ^2
         step = (n - a + δ / s^2) / (2a + 1 / s^2)
         δ -= step
-        abs(step) < 1e-13 && break
+        abs(step) < 1.0e-13 && break
     end
     c = sqrt(2 / (2S * exp(-2δ) / σ^2 + 1 / s^2))
     l = [log(wk) + xk^2 - g(δ + c * xk) for (xk, wk) in zip(GH.x, GH.w)]
@@ -758,8 +835,10 @@ function data_nll(fr, q; constant = false, held = false)
     n = length(r) + length(rp)
     means = if GROUPED && held
         fitd = fr.ry .!= HOLD
-        sum(cell_nll(fr.r[fr.rg .== Ref(g)], q.sd, q.cluster) - cell_nll(fr.r[(fr.rg .== Ref(g)) .& fitd], q.sd, q.cluster)
-            for g in unique(fr.rg[k]); init = 0.0)
+        sum(
+            cell_nll(fr.r[fr.rg .== Ref(g)], q.sd, q.cluster) - cell_nll(fr.r[(fr.rg .== Ref(g)) .& fitd], q.sd, q.cluster)
+                for g in unique(fr.rg[k]); init = 0.0
+        )
     elseif GROUPED
         rg = fr.rg[k]
         sum(cell_nll(r[rg .== Ref(g)], q.sd, q.cluster) for g in unique(rg); init = 0.0)
@@ -797,12 +876,12 @@ flush(stdout)
 # ---- default optimiser: Nelder-Mead ---------------------------------------------------------
 # restarted from its own optimum until it stops improving
 function minimise(start)
-    res = optimize(objective, start[FREE], NelderMead(), Optim.Options(; iterations = 3000, f_reltol = 1e-10))
+    res = optimize(objective, start[FREE], NelderMead(), Optim.Options(; iterations = 3000, f_reltol = 1.0e-10))
     for _ in 1:6
-        again = optimize(objective, Optim.minimizer(res), NelderMead(), Optim.Options(; iterations = 3000, f_reltol = 1e-10))
+        again = optimize(objective, Optim.minimizer(res), NelderMead(), Optim.Options(; iterations = 3000, f_reltol = 1.0e-10))
         improved = Optim.minimum(res) - Optim.minimum(again)
         res = again
-        improved < 1e-6 && break
+        improved < 1.0e-6 && break
     end
     return res
 end
@@ -818,7 +897,7 @@ function with_noise(θ, fr)
     f(x) = (ϑ = copy(θ); ϑ[NOISEFREE] = x; total(ϑ, fr))
     x = θ[NOISEFREE]
     for _ in 1:3
-        x = Optim.minimizer(optimize(f, x, NelderMead(), Optim.Options(; iterations = 5000, g_abstol = 1e-13)))
+        x = Optim.minimizer(optimize(f, x, NelderMead(), Optim.Options(; iterations = 5000, g_abstol = 1.0e-13)))
     end
     ϑ = copy(θ)
     ϑ[NOISEFREE] = x
@@ -847,7 +926,7 @@ function whiten(x, xp, fr, q)
     return [v; xp[fr.rpy .!= HOLD] ./ q.presence_sd]
 end
 # central differences, with the profiled days held at the current point's
-function jacobian(θ, fr, q; h = 1e-4)
+function jacobian(θ, fr, q; h = 1.0e-4)
     cols = map(DYN) do k
         e = zeros(length(θ))
         e[k] = h
@@ -856,7 +935,7 @@ function jacobian(θ, fr, q; h = 1e-4)
     end
     return reduce(hcat, cols)
 end
-function hessian(f, x; h = 1e-2)
+function hessian(f, x; h = 1.0e-2)
     n = length(x)
     H = zeros(n, n)
     for i in 1:n, j in i:n
@@ -866,7 +945,7 @@ function hessian(f, x; h = 1e-2)
     return H
 end
 # the priors are quadratic in θ, so central differences give their derivatives to rounding
-function prior_derivatives(θ; h = 1e-3)
+function prior_derivatives(θ; h = 1.0e-3)
     f(x) = (ϑ = copy(θ); ϑ[DYN] = x; -logprior(ϑ, unpack(ϑ)))
     x = θ[DYN]
     g = [(f(x + (eachindex(x) .== i) .* h) - f(x - (eachindex(x) .== i) .* h)) / 2h for i in eachindex(x)]
@@ -877,7 +956,7 @@ function lm(start; maxit = 300)
     fr = fitted(unpack(θ))
     θ = with_noise(θ, fr)
     f = total(θ, fr)
-    μ, its, gmax = 1e-3, 0, Inf
+    μ, its, gmax = 1.0e-3, 0, Inf
     for _ in 1:maxit
         q = unpack(θ)
         J, v = jacobian(θ, fr, q), whiten(fr.r, fr.rp, fr, q)
@@ -886,7 +965,7 @@ function lm(start; maxit = 300)
         gmax = maximum(abs, g)
         its += 1
         gain, step = -Inf, Inf
-        while μ < 1e10
+        while μ < 1.0e10
             Δ = -((H + μ * Diagonal(diag(H))) \ g)
             θt = copy(θ)
             θt[DYN] += Δ
@@ -897,13 +976,13 @@ function lm(start; maxit = 300)
                 if ft < f
                     gain, step = f - ft, norm(Δ)
                     θ, fr, f = θt, frt, ft
-                    μ = max(μ / 10, 1e-12)
+                    μ = max(μ / 10, 1.0e-12)
                     break
                 end
             end
             μ *= 10
         end
-        (gain < 1e-9 || step < 1e-7) && break   # no step lowers it (gain = -Inf), or the last one was negligible
+        (gain < 1.0e-9 || step < 1.0e-7) && break   # no step lowers it (gain = -Inf), or the last one was negligible
     end
     return (; θ, f, its, gmax)
 end
@@ -936,7 +1015,7 @@ q̂ = unpack(θ̂)
 # which makes the objective smooth, and the step is smaller.
 H = if LM
     days = fitted(q̂).dates
-    hessian(φ -> (θ = expand(φ); total(θ, fitted(unpack(θ); pinned = days))), θ̂[FREE]; h = 2e-3)
+    hessian(φ -> (θ = expand(φ); total(θ, fitted(unpack(θ); pinned = days))), θ̂[FREE]; h = 2.0e-3)
 else
     hessian(objective, θ̂[FREE])
 end
@@ -964,42 +1043,76 @@ npar = length(FREE)
 nll = data_nll(fit, q̂; constant = true)
 open(joinpath(OUT, "fit.txt"), "w") do io
     for out in (stdout, io)
-        @printf(out, "variant %s: %d plot means%s\n", VARIANT, length(fit.r),
-                PRESENCE ? @sprintf(" and %d presence scores (link cloglog p = %.3f + %.3f log v, from %d scorings)",
-                                    length(fit.rp), PRESENCE_LINK.a, PRESENCE_LINK.b, PRESENCE_LINK.n) : "")
+        @printf(
+            out, "variant %s: %d plot means%s\n", VARIANT, length(fit.r),
+            PRESENCE ? @sprintf(
+                    " and %d presence scores (link cloglog p = %.3f + %.3f log v, from %d scorings)",
+                    length(fit.rp), PRESENCE_LINK.a, PRESENCE_LINK.b, PRESENCE_LINK.n
+                ) : ""
+        )
         @printf(out, "objective %.4f; Hessian eigenvalues %.3g to %.3g\n", fmin, extrema(eigvals(Symmetric(H)))...)
-        @printf(out, "-log likelihood %.4f (with the Gaussian constant), -log prior %.4f; %d parameters, AIC %.2f, BIC %.2f\n",
-                nll, -logprior(θ̂, q̂), npar, 2nll + 2npar, 2nll + npar * log(nobs))
+        @printf(
+            out, "-log likelihood %.4f (with the Gaussian constant), -log prior %.4f; %d parameters, AIC %.2f, BIC %.2f\n",
+            nll, -logprior(θ̂, q̂), npar, 2nll + 2npar, 2nll + npar * log(nobs)
+        )
         isempty(FIXED) || println(out, "held fixed: ", join((@sprintf("%s = %.4g", NAMES[k], v) for (k, v) in sort(collect(FIXED))), ", "))
         if HOLD != 0
             rh, rph = fit.r[fit.ry .== HOLD], fit.rp[fit.rpy .== HOLD]
-            @printf(out, "held out %d (%d plot means, %d presence scores): -log predictive density %.4f (with the Gaussian constant), sum of squared logit residuals %.2f%s; fitted on %d scores\n",
-                    HOLD, length(rh), length(rph), data_nll(fit, q̂; constant = true, held = true), sum(abs2, rh),
-                    isempty(rph) ? "" : @sprintf(", of cloglog presence residuals %.2f", sum(abs2, rph)), nobs)
+            @printf(
+                out, "held out %d (%d plot means, %d presence scores): -log predictive density %.4f (with the Gaussian constant), sum of squared logit residuals %.2f%s; fitted on %d scores\n",
+                HOLD, length(rh), length(rph), data_nll(fit, q̂; constant = true, held = true), sum(abs2, rh),
+                isempty(rph) ? "" : @sprintf(", of cloglog presence residuals %.2f", sum(abs2, rph)), nobs
+            )
         end
         if GROUPED   # each group's offset, its posterior mean τ² Σr / (σ² + n τ²) from the fitted residuals, logit scale
             fitd = fit.ry .!= HOLD
             label(g) = CLUSTER ? @sprintf("%d %s", g...) : PLOTYEAR ? @sprintf("%d %s%s", g[1], only(unique(fit.rt[fit.rg .== Ref(g)])), g[2]) :
-                       @sprintf("%s%s", only(unique(fit.rt[fit.rg .== Ref(g)])), g[2])
-            println(out, CLUSTER ? "year-by-treatment" : PLOTYEAR ? "plot-by-year" : "plot",
-                    " offsets (n, mean residual, estimated offset): ",
-                    join((let c = fit.r[(fit.rg .== Ref(g)) .& fitd], n = length(c)
-                              @sprintf("%s %d %.2f %.2f", label(g), n, sum(c) / n, q̂.cluster^2 * sum(c) / (q̂.sd^2 + n * q̂.cluster^2))
-                          end for g in sort(unique(fit.rg[fitd]))), "; "))
+                @sprintf("%s%s", only(unique(fit.rt[fit.rg .== Ref(g)])), g[2])
+            println(
+                out, CLUSTER ? "year-by-treatment" : PLOTYEAR ? "plot-by-year" : "plot",
+                " offsets (n, mean residual, estimated offset): ",
+                join(
+                    (
+                        let c = fit.r[(fit.rg .== Ref(g)) .& fitd], n = length(c)
+                            @sprintf("%s %d %.2f %.2f", label(g), n, sum(c) / n, q̂.cluster^2 * sum(c) / (q̂.sd^2 + n * q̂.cluster^2))
+                        end for g in sort(unique(fit.rg[fitd]))
+                    ), "; "
+                )
+            )
         end
         if YEARSD   # each year's noise sd at the posterior mode of δ, given that year's own residuals
-            println(out, "year noise sds (σ e^δ at the mode given the year's residuals; n, rms residual): ",
-                    join((let c = fit.r[fit.ry .== y]
-                              @sprintf("%d%s %.3f (%d, %.3f)", y, y == HOLD ? " held out" : "",
-                                       q̂.sd * exp(year_nll(c, q̂.sd, q̂.year_sd).δ), length(c), sqrt(sum(abs2, c) / length(c)))
-                          end for y in YEARS), "; "))
+            println(
+                out, "year noise sds (σ e^δ at the mode given the year's residuals; n, rms residual): ",
+                join(
+                    (
+                        let c = fit.r[fit.ry .== y]
+                            @sprintf(
+                                "%d%s %.3f (%d, %.3f)", y, y == HOLD ? " held out" : "",
+                                q̂.sd * exp(year_nll(c, q̂.sd, q̂.year_sd).δ), length(c), sqrt(sum(abs2, c) / length(c))
+                            )
+                        end for y in YEARS
+                    ), "; "
+                )
+            )
         end
-        @printf(out, "sum of squared logit residuals %.2f; by treatment L %.2f (%d), M %.2f (%d), H %.2f (%d); by year %s\n",
-                sum(abs2, fit.r),
-                Iterators.flatten((sum(abs2, fit.r[i] for i in eachindex(labels) if labels[i][2] == t),
-                                   count(l -> l[2] == t, labels)) for t in TREATMENTS)...,
-                join((@sprintf("%d %.2f (%d)", y, sum(abs2, fit.r[i] for i in eachindex(labels) if labels[i][1] == y),
-                               count(l -> l[1] == y, labels)) for y in YEARS), ", "))
+        @printf(
+            out, "sum of squared logit residuals %.2f; by treatment L %.2f (%d), M %.2f (%d), H %.2f (%d); by year %s\n",
+            sum(abs2, fit.r),
+            Iterators.flatten(
+                (
+                    sum(abs2, fit.r[i] for i in eachindex(labels) if labels[i][2] == t),
+                    count(l -> l[2] == t, labels),
+                ) for t in TREATMENTS
+            )...,
+            join(
+                (
+                    @sprintf(
+                        "%d %.2f (%d)", y, sum(abs2, fit.r[i] for i in eachindex(labels) if labels[i][1] == y),
+                        count(l -> l[1] == y, labels)
+                    ) for y in YEARS
+                ), ", "
+            )
+        )
         println(out, "optimum on the unconstrained scale: ", θ̂)
         println(out, "parameter          estimate   (95% interval from the Laplace approximation)")
         for (k, name) in enumerate(NAMES)
@@ -1013,18 +1126,22 @@ open(joinpath(OUT, "fit.txt"), "w") do io
         println(out, "\nyear day trt  observed (plot means, %)        model (%)")
         for y in YEARS, d in sort(unique(o.day for o in obs if o.year == y)), t in TREATMENTS
             idx = findall(o -> o.year == y && o.day == d && o.treatment == t, obs)
-            @printf(out, "%d %3d  %s   %-30s %6.1f\n", y, d, t, join((@sprintf("%5.1f", 100obs[i].mean) for i in idx), " "),
-                    100pred[idx[1]])
+            @printf(
+                out, "%d %3d  %s   %-30s %6.1f\n", y, d, t, join((@sprintf("%5.1f", 100obs[i].mean) for i in idx), " "),
+                100pred[idx[1]]
+            )
         end
         if UNDATED
             println(out, "\nundated scores at their profiled days")
             for y in YEARS, c in UNDATED_COLUMNS[y], t in TREATMENTS
                 d = fit.dates[c]
                 idx = findall(o -> o.column == c && o.treatment == t, undated)
-                @printf(out, "%d %3d  %s   %-30s %6.1f   %s, %s%s\n", y, d, t,
-                        join((@sprintf("%5.1f", 100undated[i].mean) for i in idx), " "),
-                        100seedling_score(sols[t], y - 2008, Float64(d), q̂), c, Date(y) + Day(d - 1),
-                        c in REPLACED ? " (not fitted: replaced by its shoot scores)" : "")
+                @printf(
+                    out, "%d %3d  %s   %-30s %6.1f   %s, %s%s\n", y, d, t,
+                    join((@sprintf("%5.1f", 100undated[i].mean) for i in idx), " "),
+                    100seedling_score(sols[t], y - 2008, Float64(d), q̂), c, Date(y) + Day(d - 1),
+                    c in REPLACED ? " (not fitted: replaced by its shoot scores)" : ""
+                )
             end
         end
         if PRESENCE
@@ -1034,39 +1151,53 @@ open(joinpath(OUT, "fit.txt"), "w") do io
                 isempty(ps) && continue
                 d = fit.dates[first(ps).column]
                 v = seedling_score(sols[t], y - 2008, Float64(d), q̂)
-                @printf(out, "%d %3d  %s   %-30s %6.1f   %s, %s (model score %.3f %%)\n", y, d, t,
-                        join((@sprintf("%5.1f", 100o.p) for o in ps), " "),
-                        100(1 - exp(-exp(PRESENCE_LINK.a + PRESENCE_LINK.b * log(max(v, 1e-12))))),
-                        first(ps).column, Date(y) + Day(d - 1), 100v)
+                @printf(
+                    out, "%d %3d  %s   %-30s %6.1f   %s, %s (model score %.3f %%)\n", y, d, t,
+                    join((@sprintf("%5.1f", 100o.p) for o in ps), " "),
+                    100(1 - exp(-exp(PRESENCE_LINK.a + PRESENCE_LINK.b * log(max(v, 1.0e-12))))),
+                    first(ps).column, Date(y) + Day(d - 1), 100v
+                )
             end
         end
         if SHOOTS
-            println(out, "\nshoot scores at their companion's day (model: the cohort's visible share; for 2010 also",
-                    " the model's mean of the two shoots against oid3_10)")
+            println(
+                out, "\nshoot scores at their companion's day (model: the cohort's visible share; for 2010 also",
+                " the model's mean of the two shoots against oid3_10)"
+            )
             for c in sort(collect(keys(SHOOT_COLUMNS))), t in TREATMENTS
                 idx = findall(o -> o.column == c && o.treatment == t, shoot)
                 o1 = shoot[idx[1]]
                 d = fit.dates[o1.paired]
-                @printf(out, "%d %3d  %s   %-30s %6.1f   %s, cohort %d\n", o1.year, d, t,
-                        join((@sprintf("%5.1f", 100shoot[i].mean) for i in idx), " "),
-                        100score(sols[t], o1.year - 2008, Float64(d); cohort = o1.cohort), c, o1.cohort)
+                @printf(
+                    out, "%d %3d  %s   %-30s %6.1f   %s, cohort %d\n", o1.year, d, t,
+                    join((@sprintf("%5.1f", 100shoot[i].mean) for i in idx), " "),
+                    100score(sols[t], o1.year - 2008, Float64(d); cohort = o1.cohort), c, o1.cohort
+                )
             end
             for t in TREATMENTS
                 d = Float64(fit.dates["oid3_10"])
-                @printf(out, "2010 %3d  %s   shoot mean %6.1f   leaf-area share %6.1f   oid3_10: %s\n", d, t,
-                        50sum(score(sols[t], 2, d; cohort = k) for k in 1:2), 100score(sols[t], 2, d),
-                        join((@sprintf("%5.1f", 100o.mean) for o in undated if o.column == "oid3_10" && o.treatment == t), " "))
+                @printf(
+                    out, "2010 %3d  %s   shoot mean %6.1f   leaf-area share %6.1f   oid3_10: %s\n", d, t,
+                    50sum(score(sols[t], 2, d; cohort = k) for k in 1:2), 100score(sols[t], 2, d),
+                    join((@sprintf("%5.1f", 100o.mean) for o in undated if o.column == "oid3_10" && o.treatment == t), " ")
+                )
             end
         end
         if SHED || SEVERITY || DROUGHT
-            println(out, "\nleaves present at the final score, as a share of the leaves produced (%)",
-                    LATE ? "; first flush, later flushes" : "")
+            println(
+                out, "\nleaves present at the final score, as a share of the leaves produced (%)",
+                LATE ? "; first flush, later flushes" : ""
+            )
             for y in YEARS, t in TREATMENTS
                 d = Float64(WINDOW[y][2])
                 @printf(out, "%d %3d  %s   %5.1f", y, d, t, 100leaf_area(sols[t], y - 2008, d) / sum(flushes(q̂, y).sizes))
                 if LATE
-                    @printf(out, "   %5.1f  %5.1f", (100leaf_area(sols[t], y - 2008, d; cohort = c) / sum(cohorts_of(flushes(q̂, y))[c].sizes)
-                                                  for c in 1:2)...)
+                    @printf(
+                        out, "   %5.1f  %5.1f", (
+                            100leaf_area(sols[t], y - 2008, d; cohort = c) / sum(cohorts_of(flushes(q̂, y))[c].sizes)
+                                for c in 1:2
+                        )...
+                    )
                 end
                 println(out)
             end
@@ -1077,31 +1208,43 @@ end
 # ---- figure ---------------------------------------------------------------------------------
 colors = Dict("L" => 1, "M" => 2, "H" => 3)
 panels = map(YEARS) do y
-    plt = plot(; title = string(y), xlabel = "day of year", ylabel = y == 2009 ? "leaf area infected (%)" : "",
-               legend = y == 2009 ? :topleft : false, ylims = (0, SHOOTS ? 100 : 75))
+    plt = plot(;
+        title = string(y), xlabel = "day of year", ylabel = y == 2009 ? "leaf area infected (%)" : "",
+        legend = y == 2009 ? :topleft : false, ylims = (0, SHOOTS ? 100 : 75)
+    )
     for t in TREATMENTS
-        plot!(plt, DAYS, [100seedling_score(sols[t], y - 2008, d, q̂) for d in DAYS]; lw = 2, color = colors[t],
-              label = Dict("L" => "fungicide", "M" => "natural", "H" => "added spores")[t])
+        plot!(
+            plt, DAYS, [100seedling_score(sols[t], y - 2008, d, q̂) for d in DAYS]; lw = 2, color = colors[t],
+            label = Dict("L" => "fungicide", "M" => "natural", "H" => "added spores")[t]
+        )
         o = filter(o -> o.year == y && o.treatment == t, obs)
         scatter!(plt, [x.day for x in o], [100x.mean for x in o]; color = colors[t], ms = 4, label = nothing)
         if UNDATED
             u = filter(o -> o.year == y && o.treatment == t, undated)
-            scatter!(plt, [fit.dates[x.column] for x in u], [100x.mean for x in u]; color = colors[t], ms = 4,
-                     markershape = :diamond, label = nothing)
+            scatter!(
+                plt, [fit.dates[x.column] for x in u], [100x.mean for x in u]; color = colors[t], ms = 4,
+                markershape = :diamond, label = nothing
+            )
         end
         if SHOOTS && y != 2009    # shoot scores: first shoot squares (dotted), second triangles (dashed)
             for (k, shape, style) in ((1, :rect, :dot), (2, :utriangle, :dash))
                 s = filter(o -> o.year == y && o.treatment == t && o.cohort == k, shoot)
                 isempty(s) && continue
-                plot!(plt, DAYS, [100score(sols[t], y - 2008, d; cohort = k) for d in DAYS]; lw = 1,
-                      ls = style, color = colors[t], label = nothing)
-                scatter!(plt, [fit.dates[x.paired] for x in s], [100x.mean for x in s]; color = colors[t], ms = 4,
-                         markershape = shape, label = nothing)
+                plot!(
+                    plt, DAYS, [100score(sols[t], y - 2008, d; cohort = k) for d in DAYS]; lw = 1,
+                    ls = style, color = colors[t], label = nothing
+                )
+                scatter!(
+                    plt, [fit.dates[x.paired] for x in s], [100x.mean for x in s]; color = colors[t], ms = 4,
+                    markershape = shape, label = nothing
+                )
             end
         end
     end
     plt
 end
-savefig(plot(panels...; layout = (1, 3), size = (1100, 360), left_margin = 4Plots.mm, bottom_margin = 5Plots.mm),
-        joinpath(OUT, "fit.png"))
+savefig(
+    plot(panels...; layout = (1, 3), size = (1100, 360), left_margin = 4Plots.mm, bottom_margin = 5Plots.mm),
+    joinpath(OUT, "fit.png")
+)
 println("wrote ", OUT)

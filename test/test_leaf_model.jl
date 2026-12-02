@@ -2,9 +2,13 @@ using Distributions: Normal, cdf
 
 @testset "leaf-level model" begin
     @testset "nests Hamelin et al. 2016 (one species)" begin
-        β, α, χ, I0, τ = 0.2, 0.03, 1.5, 1e-3, 150.0
-        hamelin = solve(HamelinProblem(HamelinParameters(; beta = [β], chi = [χ], alpha = α, season_length = τ), [I0];
-                                       seasons = 3))
+        β, α, χ, I0, τ = 0.2, 0.03, 1.5, 1.0e-3, 150.0
+        hamelin = solve(
+            HamelinProblem(
+                HamelinParameters(; beta = [β], chi = [χ], alpha = α, season_length = τ), [I0];
+                seasons = 3
+            )
+        )
         b_a = 0.7
         p = MildewParameters(; b_c = β, b_a, gamma_I = α, c_w = χ / b_a)
         f = SeasonForcing(; tspan = (0.0, τ), leaves0 = 1.0, pulse = true)
@@ -13,7 +17,7 @@ using Distributions: Normal, cdf
         for s in 1:3, t in (0.0, 15.0, 60.0, τ)
             h = hamelin(s, t)
             u = sol(s, t)
-            @test [u[1] + u[2], u[iI], u[iZ]] ≈ h rtol = 1e-7
+            @test [u[1] + u[2], u[iI], u[iZ]] ≈ h rtol = 1.0e-7
         end
         @test winter_inoculum(sol) ≈ [p.c_w * sol(s, τ)[iI] for s in 1:3]
     end
@@ -21,11 +25,21 @@ using Distributions: Normal, cdf
     @testset "a fast release converges to the pulse" begin
         p = MildewParameters(; b_c = 0.15, b_a = 2.0, gamma_I = 0.02)
         pulse = solve(MildewProblem(p, SeasonForcing(; tspan = (0.0, 60.0), leaves0 = 1.0, pulse = true), 0.01))
-        err(r) = abs(incidence(solve(MildewProblem(p, SeasonForcing(; tspan = (0.0, 60.0), leaves0 = 1.0,
-                                                                     release = t -> r), 0.01)), 1, 30.0) -
-                     incidence(pulse, 1, 30.0))
+        err(r) = abs(
+            incidence(
+                solve(
+                    MildewProblem(
+                        p, SeasonForcing(;
+                            tspan = (0.0, 60.0), leaves0 = 1.0,
+                            release = t -> r
+                        ), 0.01
+                    )
+                ), 1, 30.0
+            ) -
+                incidence(pulse, 1, 30.0)
+        )
         @test err(500.0) < err(50.0) / 5
-        @test err(500.0) < 1e-3
+        @test err(500.0) < 1.0e-3
     end
 
     @testset "Erlang ageing of uninfected leaves" begin
@@ -34,8 +48,8 @@ using Distributions: Normal, cdf
         r = 3 / 20
         for t in (5.0, 20.0, 45.0)
             young = sum(exp(-r * t) * (r * t)^k / factorial(k) for k in 0:2)
-            @test sum(sol(1, t)[1:3]) ≈ young rtol = 1e-7
-            @test sol(1, t)[4] ≈ 1 - young rtol = 1e-7
+            @test sum(sol(1, t)[1:3]) ≈ young rtol = 1.0e-7
+            @test sol(1, t)[4] ≈ 1 - young rtol = 1.0e-7
         end
     end
 
@@ -46,10 +60,10 @@ using Distributions: Normal, cdf
         r = 2 / 7
         iI = 2 + 2 + 1    # [U; M; E₁; E₂; I; Z; C; W]
         for t in (3.0, 7.0, 20.0)
-            @test sol(1, t)[iI] ≈ infected * (1 - exp(-r * t) * (1 + r * t)) rtol = 1e-7
-            @test incidence(sol, 1, t) ≈ infected rtol = 1e-8
-            @test visible_incidence(sol, 1, t) ≈ sol(1, t)[iI] / leaf_area(sol, 1, t) rtol = 1e-10
-            @test visible_incidence(sol, 1, t; latent_visible = 1) ≈ incidence(sol, 1, t) rtol = 1e-10
+            @test sol(1, t)[iI] ≈ infected * (1 - exp(-r * t) * (1 + r * t)) rtol = 1.0e-7
+            @test incidence(sol, 1, t) ≈ infected rtol = 1.0e-8
+            @test visible_incidence(sol, 1, t) ≈ sol(1, t)[iI] / leaf_area(sol, 1, t) rtol = 1.0e-10
+            @test visible_incidence(sol, 1, t; latent_visible = 1) ≈ incidence(sol, 1, t) rtol = 1.0e-10
         end
     end
 
@@ -58,23 +72,27 @@ using Distributions: Normal, cdf
         hazard = ReleaseHazard(; rate = 0.2, optimum = 140.0, curvature = -0.003, intercept = 1.0)
         temperature = DailySeries(fill(18.0, 365))
         weather = t -> beta_response(temperature(t))
-        p = MildewParameters(; b_c = 0.3, b_a = 0.5, b_ext = 1e-5, tau_s = 20.0, K = 3, epsilon = 0.05, latent = 8.0,
-                             L = 3, gamma_I = 0.05, c_w = 0.02)
-        f = SeasonForcing(; tspan = (90.0, 280.0), production = flush, release = hazard, weather, gate = t -> t > 240,
-                          tstops = 90:280)
+        p = MildewParameters(;
+            b_c = 0.3, b_a = 0.5, b_ext = 1.0e-5, tau_s = 20.0, K = 3, epsilon = 0.05, latent = 8.0,
+            L = 3, gamma_I = 0.05, c_w = 0.02
+        )
+        f = SeasonForcing(;
+            tspan = (90.0, 280.0), production = flush, release = hazard, weather, gate = t -> t > 240,
+            tstops = 90:280
+        )
         sol = solve(MildewProblem(p, fill(f, 3), 1.0))
         for s in 1:3, t in (100.0, 125.0, 150.0, 200.0, 280.0)
             expected = 0.8 * cdf(Normal(120, 5), t) + 0.2 * cdf(Normal(190, 8), t) -
-                       (0.8 * cdf(Normal(120, 5), 90) + 0.2 * cdf(Normal(190, 8), 90))
-            @test leaf_area(sol, s, t) ≈ expected rtol = 1e-6 atol = 1e-12
-            @test all(≥(-1e-12), sol(s, t))
+                (0.8 * cdf(Normal(120, 5), 90) + 0.2 * cdf(Normal(190, 8), 90))
+            @test leaf_area(sol, s, t) ≈ expected rtol = 1.0e-6 atol = 1.0e-12
+            @test all(≥(-1.0e-12), sol(s, t))
             @test 0 ≤ visible_incidence(sol, s, t) ≤ incidence(sol, s, t) ≤ 1
         end
         # the gate collects sporulating leaf-days after day 240; I is entry 8, W the last
         u = sol(1, 280.0)
         ts = range(240.0, 280.0; length = 4001)
         integral = (sum(sol(1, t)[8] for t in ts) - (sol(1, 240.0)[8] + u[8]) / 2) * step(ts)
-        @test u[end] ≈ integral rtol = 1e-5
+        @test u[end] ≈ integral rtol = 1.0e-5
         @test winter_inoculum(sol)[1] ≈ 0.02 * u[end]
         @test sol(2, 90.0)[end - 1] ≈ winter_inoculum(sol)[1]
         # solver keywords pass through: saving whole days only leaves the step sequence, the
@@ -83,9 +101,11 @@ using Distributions: Normal, cdf
         light = solve(MildewProblem(p, fill(f, 3), 1.0); saveat = 90:280, dense = false)
         @test length(light.seasons[1].t) == 191
         @test [s.stats.naccept for s in light.seasons] == [s.stats.naccept for s in sol.seasons]
-        @test all(light.seasons[s].u[i] == sol.seasons[s].u[findfirst(==(t), sol.seasons[s].t)]
-                  for s in 1:3 for (i, t) in enumerate(light.seasons[s].t))
-        @test all(isapprox(sol(s, t), light(s, t); rtol = 1e-12) for s in 1:3, t in 90.0:280.0)
+        @test all(
+            light.seasons[s].u[i] == sol.seasons[s].u[findfirst(==(t), sol.seasons[s].t)]
+                for s in 1:3 for (i, t) in enumerate(light.seasons[s].t)
+        )
+        @test all(isapprox(sol(s, t), light(s, t); rtol = 1.0e-12) for s in 1:3, t in 90.0:280.0)
         @test winter_inoculum(light) == winter_inoculum(sol)
     end
 
@@ -133,7 +153,7 @@ using Distributions: Normal, cdf
         for e in (0.0, 0.5, 2.0)
             a = solve(MildewProblem(q(0.01), [f(e), g], 0.0))
             b = solve(MildewProblem(q(0.01e), [g, g], 0.0))
-            @test a(1, 40.0) ≈ b(1, 40.0) rtol = 1e-8
+            @test a(1, 40.0) ≈ b(1, 40.0) rtol = 1.0e-8
         end
         # a later season keeps its own multiplier: no outside input in season 2 leaves season 1
         # as it was and lowers season 2

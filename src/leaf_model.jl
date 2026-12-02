@@ -86,14 +86,18 @@ struct MildewParameters
     cohort_shedding::Vector{Float64}
     cover0::Float64
     cover_rate::Float64
-    function MildewParameters(b_c, b_a, b_ext, tau_s, K, epsilon, latent, L, gamma_I, c_w, shed = 0.0,
-                              shed_severity = 0.0, shed_power = 1.0, cohorts = 1, cohort_shedding = ones(cohorts),
-                              cover0 = 1.0, cover_rate = 0.0)
+    function MildewParameters(
+            b_c, b_a, b_ext, tau_s, K, epsilon, latent, L, gamma_I, c_w, shed = 0.0,
+            shed_severity = 0.0, shed_power = 1.0, cohorts = 1, cohort_shedding = ones(cohorts),
+            cover0 = 1.0, cover_rate = 0.0
+        )
         0 < cover0 ≤ 1 || throw(ArgumentError("cover0 must be in (0, 1], got $cover0"))
         isfinite(cover_rate) && cover_rate ≥ 0 ||
             throw(ArgumentError("cover_rate must be finite and nonnegative, got $cover_rate"))
-        for (name, v) in (("b_c", b_c), ("b_a", b_a), ("b_ext", b_ext), ("gamma_I", gamma_I), ("c_w", c_w),
-                          ("shed", shed), ("shed_severity", shed_severity))
+        for (name, v) in (
+                ("b_c", b_c), ("b_a", b_a), ("b_ext", b_ext), ("gamma_I", gamma_I), ("c_w", c_w),
+                ("shed", shed), ("shed_severity", shed_severity),
+            )
             isfinite(v) && v ≥ 0 || throw(ArgumentError("$name must be finite and nonnegative, got $v"))
         end
         isfinite(shed_power) && shed_power > 0 ||
@@ -112,18 +116,24 @@ struct MildewParameters
         else
             isfinite(latent) && latent > 0 || throw(ArgumentError("latent must be finite and positive when L > 0, got $latent"))
         end
-        return new(b_c, b_a, b_ext, tau_s, K, epsilon, latent, L, gamma_I, c_w, shed, shed_severity, shed_power,
-                   cohorts, collect(Float64, cohort_shedding), cover0, cover_rate)
+        return new(
+            b_c, b_a, b_ext, tau_s, K, epsilon, latent, L, gamma_I, c_w, shed, shed_severity, shed_power,
+            cohorts, collect(Float64, cohort_shedding), cover0, cover_rate
+        )
     end
 end
 
-function MildewParameters(; b_c, b_a, b_ext = 0.0, tau_s = Inf, K = 1, epsilon = 0.0, latent = 0.0, L = 0,
-                          gamma_I = 0.0, c_w = 1.0, shed = 0.0, shed_severity = 0.0, shed_power = 1.0, cohorts = 1,
-                          cohort_shedding = ones(cohorts), cover0 = 1.0, cover_rate = 0.0)
-    return MildewParameters(Float64(b_c), Float64(b_a), Float64(b_ext), Float64(tau_s), Int(K), Float64(epsilon),
-                            Float64(latent), Int(L), Float64(gamma_I), Float64(c_w), Float64(shed),
-                            Float64(shed_severity), Float64(shed_power), Int(cohorts), cohort_shedding,
-                            Float64(cover0), Float64(cover_rate))
+function MildewParameters(;
+        b_c, b_a, b_ext = 0.0, tau_s = Inf, K = 1, epsilon = 0.0, latent = 0.0, L = 0,
+        gamma_I = 0.0, c_w = 1.0, shed = 0.0, shed_severity = 0.0, shed_power = 1.0, cohorts = 1,
+        cohort_shedding = ones(cohorts), cover0 = 1.0, cover_rate = 0.0
+    )
+    return MildewParameters(
+        Float64(b_c), Float64(b_a), Float64(b_ext), Float64(tau_s), Int(K), Float64(epsilon),
+        Float64(latent), Int(L), Float64(gamma_I), Float64(c_w), Float64(shed),
+        Float64(shed_severity), Float64(shed_power), Int(cohorts), cohort_shedding,
+        Float64(cover0), Float64(cover_rate)
+    )
 end
 
 """
@@ -281,8 +291,8 @@ The forcing of one season, over `tspan = (t0, t1)` in days (day of year, say):
 - `external`: a multiplier (≥ 0) of the outside force of infection `b_ext` in this season, so
   that the outside input can differ between seasons.
 """
-struct SeasonForcing{P,R,F,D,S,G}
-    tspan::Tuple{Float64,Float64}
+struct SeasonForcing{P, R, F, D, S, G}
+    tspan::Tuple{Float64, Float64}
     leaves0::Float64
     production::P
     release::R
@@ -291,14 +301,16 @@ struct SeasonForcing{P,R,F,D,S,G}
     development::D
     shedding::S
     gate::G
-    inoculations::Vector{Tuple{Float64,Float64}}
+    inoculations::Vector{Tuple{Float64, Float64}}
     tstops::Vector{Float64}
     external::Float64
 end
 
-function SeasonForcing(; tspan, leaves0 = 0.0, production = t -> 0.0, release = t -> 0.0, pulse::Bool = false,
-                       weather = t -> 1.0, development = t -> 1.0, shedding = t -> 1.0, gate = nothing,
-                       inoculations = Tuple{Float64,Float64}[], tstops = Float64[], external = 1.0)
+function SeasonForcing(;
+        tspan, leaves0 = 0.0, production = t -> 0.0, release = t -> 0.0, pulse::Bool = false,
+        weather = t -> 1.0, development = t -> 1.0, shedding = t -> 1.0, gate = nothing,
+        inoculations = Tuple{Float64, Float64}[], tstops = Float64[], external = 1.0
+    )
     t0, t1 = Float64.(tspan)
     t0 < t1 || throw(ArgumentError("tspan must be increasing, got $tspan"))
     leaves0 ≥ 0 || throw(ArgumentError("leaves0 must be nonnegative, got $leaves0"))
@@ -308,8 +320,10 @@ function SeasonForcing(; tspan, leaves0 = 0.0, production = t -> 0.0, release = 
         t0 < d < t1 || throw(ArgumentError("inoculation day $d must lie strictly inside tspan $tspan"))
         isfinite(x) && x ≥ 0 || throw(ArgumentError("inoculation dose must be finite and nonnegative, got $x"))
     end
-    return SeasonForcing((t0, t1), Float64(leaves0), production, release, pulse, weather, development, shedding,
-                         gate, inoc, sort!(unique!([collect(Float64, tstops); first.(inoc)])), Float64(external))
+    return SeasonForcing(
+        (t0, t1), Float64(leaves0), production, release, pulse, weather, development, shedding,
+        gate, inoc, sort!(unique!([collect(Float64, tstops); first.(inoc)])), Float64(external)
+    )
 end
 
 # Apply the inoculations of forcing f that fall on day t to one stand's state u. Infected leaves
@@ -363,12 +377,12 @@ gated(p) = p.cohorts * block_size(p) + 2
 # function feeds the first cohort only
 function cohort_production(f, c, t)
     P = f.production
-    return P isa Union{Tuple,AbstractVector} ? P[c](t) : (c == 1 ? P(t) : 0.0)
+    return P isa Union{Tuple, AbstractVector} ? P[c](t) : (c == 1 ? P(t) : 0.0)
 end
 
 function check_cohorts(p::MildewParameters, f)
     P = f.production
-    P isa Union{Tuple,AbstractVector} && length(P) != p.cohorts &&
+    P isa Union{Tuple, AbstractVector} && length(P) != p.cohorts &&
         throw(ArgumentError("production has $(length(P)) entries but there are $(p.cohorts) cohorts"))
     return nothing
 end
@@ -478,7 +492,7 @@ the state on day `t` of `season`, laid out as `[U₁ … U_K; M; E₁ … E_L; I
 [`leaf_area`](@ref), [`incidence`](@ref), [`visible_incidence`](@ref) and
 [`winter_inoculum`](@ref).
 """
-struct MildewSolution{P,S}
+struct MildewSolution{P, S}
     prob::P
     seasons::Vector{S}
     winter::Vector{Float64}
@@ -502,7 +516,7 @@ solution is only read on those days (`sol(season, t)` is then linear between sav
 sequence and the states on saved days are unchanged, so values there agree with the dense
 solution to rounding).
 """
-function CommonSolve.solve(prob::MildewProblem; alg = Tsit5(), abstol = 1e-12, reltol = 1e-10, kwargs...)
+function CommonSolve.solve(prob::MildewProblem; alg = Tsit5(), abstol = 1.0e-12, reltol = 1.0e-10, kwargs...)
     p = prob.p
     C = prob.C0
     seasons = []
@@ -564,8 +578,10 @@ function stand_infected(p::MildewParameters, u, c = nothing)
 end
 stand_sporulating(p::MildewParameters, u) = sum(u[sporulating(p, k)] for k in 1:(p.cohorts))
 function stand_visible(p::MildewParameters, u, latent_visible, c = nothing)
-    return sum(u[sporulating(p, k)] + u[spent(p, k)] + latent_visible * sum(@view u[latent_stages(p, k)]; init = 0.0)
-               for k in cohorts_of(p, c))
+    return sum(
+        u[sporulating(p, k)] + u[spent(p, k)] + latent_visible * sum(@view u[latent_stages(p, k)]; init = 0.0)
+            for k in cohorts_of(p, c)
+    )
 end
 function stand_infected_area(p::MildewParameters, u, c = nothing)
     A = stand_leaves(p, u, c)
@@ -608,8 +624,10 @@ end
 The share of leaves present on day `t` of `season` with visible mildew: sporulating and spent
 leaves, plus a share `latent_visible` of latent ones; of one leaf cohort only with `cohort`.
 """
-function visible_incidence(sol::MildewSolution, season::Integer, t::Real; latent_visible::Real = 0.0,
-                           cohort = nothing)
+function visible_incidence(
+        sol::MildewSolution, season::Integer, t::Real; latent_visible::Real = 0.0,
+        cohort = nothing
+    )
     check_latent_visible(latent_visible)
     check_cohort(sol.prob.p, cohort)
     return stand_visible_incidence(sol.prob.p, sol(season, t), latent_visible, cohort)

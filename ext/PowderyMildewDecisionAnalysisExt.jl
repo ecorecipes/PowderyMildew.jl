@@ -10,20 +10,22 @@ for spray-timing decision analysis and EVSI.
 module PowderyMildewDecisionAnalysisExt
 
 using DecisionAnalysis: DecisionAnalysis, AbstractRegression, AbstractStudyDesign,
-                        DecisionProblem, FunctionUtility, SampleBelief, SplineRegression,
-                        SummaryStatistics, outcomes, payoff_table
+    DecisionProblem, FunctionUtility, SampleBelief, SplineRegression,
+    SummaryStatistics, outcomes, payoff_table
 using Distributions: Binomial
 using EcologicalInterfaces: AbstractUtility, NoIntervention, with_parameters
 using PowderyMildew: PowderyMildew, HamelinProblem, HamelinSolution, ManagedMildewProblem,
-                     MildewProblem, MildewSolution, SpatialMildewProblem,
-                     SpatialMildewSolution, SprayAction, frequency, incidence,
-                     regional_incidence, solve, visible_incidence
+    MildewProblem, MildewSolution, SpatialMildewProblem,
+    SpatialMildewSolution, SprayAction, frequency, incidence,
+    regional_incidence, solve, visible_incidence
 using Random: AbstractRNG, Xoshiro
 
 # ─── Utility & DecisionProblem builders ───────────────────────────────────────
 
-function _mildew_utility(; severity_metric::Symbol=:mean_severity, yield_value::Real=1.0,
-                         damage_weight::Real=1.0, cost_weight::Real=1.0, fn=nothing)
+function _mildew_utility(;
+        severity_metric::Symbol = :mean_severity, yield_value::Real = 1.0,
+        damage_weight::Real = 1.0, cost_weight::Real = 1.0, fn = nothing
+    )
     yv = Float64(yield_value)
     dw = Float64(damage_weight)
     cw = Float64(cost_weight)
@@ -34,9 +36,9 @@ function _mildew_utility(; severity_metric::Symbol=:mean_severity, yield_value::
     (isfinite(cw) && cw >= 0.0) ||
         throw(ArgumentError("cost_weight must be finite and nonnegative, got $cost_weight"))
     if fn !== nothing
-        return FunctionUtility(o -> Float64(fn(o)); name=:mildew_custom)
+        return FunctionUtility(o -> Float64(fn(o)); name = :mildew_custom)
     end
-    return FunctionUtility(; name=severity_metric) do o
+    return FunctionUtility(; name = severity_metric) do o
         haskey(o, severity_metric) ||
             throw(ArgumentError("outcome $(keys(o)) has no field :$severity_metric"))
         sev = Float64(getproperty(o, severity_metric))
@@ -47,11 +49,11 @@ end
 
 function _normalise_actions(actions)
     if actions isa NamedTuple
-        return Pair{Symbol,Any}[Symbol(k) => v for (k, v) in pairs(actions)]
+        return Pair{Symbol, Any}[Symbol(k) => v for (k, v) in pairs(actions)]
     elseif actions isa AbstractDict
-        return Pair{Symbol,Any}[Symbol(k) => v for (k, v) in pairs(actions)]
+        return Pair{Symbol, Any}[Symbol(k) => v for (k, v) in pairs(actions)]
     end
-    out = Pair{Symbol,Any}[]
+    out = Pair{Symbol, Any}[]
     for (i, item) in enumerate(actions)
         if item isa Pair
             push!(out, Symbol(first(item)) => last(item))
@@ -66,32 +68,38 @@ function _normalise_actions(actions)
     return out
 end
 
-function _mildew_decision_problem(prob, actions, draws;
-                                  utility=nothing,
-                                  severity_metric::Symbol=:mean_severity,
-                                  yield_value::Real=1.0, damage_weight::Real=1.0,
-                                  cost_weight::Real=1.0, replicates::Integer=1,
-                                  seed::Integer=1, baseline=nothing, feasible=nothing,
-                                  belief=nothing)
+function _mildew_decision_problem(
+        prob, actions, draws;
+        utility = nothing,
+        severity_metric::Symbol = :mean_severity,
+        yield_value::Real = 1.0, damage_weight::Real = 1.0,
+        cost_weight::Real = 1.0, replicates::Integer = 1,
+        seed::Integer = 1, baseline = nothing, feasible = nothing,
+        belief = nothing
+    )
     act_pairs = _normalise_actions(actions)
     isempty(act_pairs) && throw(ArgumentError("actions must be non-empty"))
     sample_bel = draws isa SampleBelief ? draws : SampleBelief(draws)
-    tbl = outcomes(prob, act_pairs, sample_bel;
-                   replicates=Int(replicates), seed=Int(seed), on_error=:throw)
+    tbl = outcomes(
+        prob, act_pairs, sample_bel;
+        replicates = Int(replicates), seed = Int(seed), on_error = :throw
+    )
     u = if utility === nothing
         default_sev = prob isa HamelinProblem && severity_metric === :mean_severity ?
-                      :final_incidence : severity_metric
-        _mildew_utility(; severity_metric=default_sev, yield_value, damage_weight,
-                        cost_weight)
+            :final_incidence : severity_metric
+        _mildew_utility(;
+            severity_metric = default_sev, yield_value, damage_weight,
+            cost_weight
+        )
     elseif utility isa AbstractUtility
         utility
     else
-        FunctionUtility(o -> Float64(utility(o)); name=:mildew_custom)
+        FunctionUtility(o -> Float64(utility(o)); name = :mildew_custom)
     end
     pt = payoff_table(tbl, u)
     bel = belief === nothing ? SampleBelief(tbl) : belief
     base_sym = baseline === nothing ? nothing : Symbol(baseline)
-    return DecisionProblem(pt, bel; feasible, baseline=base_sym)
+    return DecisionProblem(pt, bel; feasible, baseline = base_sym)
 end
 
 # ─── Binomial leaf-inspection surveillance study (EVSI) ───────────────────────
@@ -111,11 +119,13 @@ struct MildewSurveyStudy{P} <: AbstractStudyDesign
     species::Int
 end
 
-function _mildew_monitoring_study(prob; season::Integer=1, days,
-                                  leaves_per_day::Integer=50, visible::Bool=true,
-                                  latent_visible::Real=0.0, species::Integer=1)
+function _mildew_monitoring_study(
+        prob; season::Integer = 1, days,
+        leaves_per_day::Integer = 50, visible::Bool = true,
+        latent_visible::Real = 0.0, species::Integer = 1
+    )
     prob isa
-    Union{MildewProblem,SpatialMildewProblem,HamelinProblem,ManagedMildewProblem} ||
+        Union{MildewProblem, SpatialMildewProblem, HamelinProblem, ManagedMildewProblem} ||
         throw(ArgumentError("unsupported problem type $(typeof(prob)) for mildew_monitoring_study"))
     season >= 1 || throw(ArgumentError("season must be at least 1, got $season"))
     leaves_per_day >= 1 ||
@@ -125,8 +135,10 @@ function _mildew_monitoring_study(prob; season::Integer=1, days,
     species >= 1 || throw(ArgumentError("species must be at least 1, got $species"))
     ds = collect(Float64, days)
     isempty(ds) && throw(ArgumentError("days must be non-empty"))
-    return MildewSurveyStudy(prob, Int(season), ds, Int(leaves_per_day), visible,
-                             Float64(latent_visible), Int(species))
+    return MildewSurveyStudy(
+        prob, Int(season), ds, Int(leaves_per_day), visible,
+        Float64(latent_visible), Int(species)
+    )
 end
 
 function _survey_probabilities(s::MildewSurveyStudy, θ)
@@ -136,13 +148,15 @@ function _survey_probabilities(s::MildewSurveyStudy, θ)
     for (k, d) in enumerate(s.days)
         val = if sol isa MildewSolution
             s.visible ?
-            visible_incidence(sol, s.season, d; latent_visible=s.latent_visible) :
-            incidence(sol, s.season, d)
+                visible_incidence(sol, s.season, d; latent_visible = s.latent_visible) :
+                incidence(sol, s.season, d)
         elseif sol isa SpatialMildewSolution
-            regional_incidence(sol, s.season, d; visible=s.visible,
-                               latent_visible=s.latent_visible)
+            regional_incidence(
+                sol, s.season, d; visible = s.visible,
+                latent_visible = s.latent_visible
+            )
         elseif sol isa HamelinSolution
-            f = frequency(sol, s.season, d; species=s.species)
+            f = frequency(sol, s.season, d; species = s.species)
             isnan(f) ? 0.0 : f
         end
         probs[k] = clamp(Float64(val), 0.0, 1.0)
@@ -157,8 +171,10 @@ function DecisionAnalysis.simulate_study(rng::AbstractRNG, s::MildewSurveyStudy,
     return MildewSurveyData(counts, n)
 end
 
-function DecisionAnalysis.study_loglikelihood(s::MildewSurveyStudy, data::MildewSurveyData,
-                                              θ)
+function DecisionAnalysis.study_loglikelihood(
+        s::MildewSurveyStudy, data::MildewSurveyData,
+        θ
+    )
     length(data.counts) == length(s.days) ||
         throw(ArgumentError("survey data has $(length(data.counts)) counts, expected $(length(s.days))"))
     probs = _survey_probabilities(s, θ)
@@ -183,15 +199,17 @@ function _mildew_survey_summary(data::MildewSurveyData)
     props = Float64.(data.counts) ./ Float64(data.n_leaves)
     mean_prop = sum(props) / length(props)
     if length(props) > 1
-        return (; mean_incidence=mean_prop, late_incidence=props[end])
+        return (; mean_incidence = mean_prop, late_incidence = props[end])
     end
-    return (; mean_incidence=mean_prop)
+    return (; mean_incidence = mean_prop)
 end
 
-function DecisionAnalysis.SummaryStatistics(belief::Union{SampleBelief,DecisionProblem},
-                                            design::MildewSurveyStudy;
-                                            seed::Union{Nothing,Integer}=nothing,
-                                            regression::AbstractRegression=SplineRegression())
+function DecisionAnalysis.SummaryStatistics(
+        belief::Union{SampleBelief, DecisionProblem},
+        design::MildewSurveyStudy;
+        seed::Union{Nothing, Integer} = nothing,
+        regression::AbstractRegression = SplineRegression()
+    )
     seed === nothing && throw(ArgumentError("give `seed`"))
     rng = Xoshiro(seed)
     b = belief isa SampleBelief ? belief : belief.belief
@@ -205,10 +223,16 @@ function DecisionAnalysis.SummaryStatistics(belief::Union{SampleBelief,DecisionP
     return SummaryStatistics(summaries; regression)
 end
 
-function DecisionAnalysis.study_posterior(::AbstractRNG, ::MildewSurveyStudy, data, prior;
-                                          draws::Integer=1000)
-    throw(ArgumentError("MildewSurveyStudy has no closed-form conjugate posterior; use " *
-                        "SummaryStatistics or ImportanceSampling"))
+function DecisionAnalysis.study_posterior(
+        ::AbstractRNG, ::MildewSurveyStudy, data, prior;
+        draws::Integer = 1000
+    )
+    throw(
+        ArgumentError(
+            "MildewSurveyStudy has no closed-form conjugate posterior; use " *
+                "SummaryStatistics or ImportanceSampling"
+        )
+    )
 end
 
 end # module PowderyMildewDecisionAnalysisExt

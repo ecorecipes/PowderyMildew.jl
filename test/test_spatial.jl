@@ -18,19 +18,27 @@ function path_laplacian(n)
     return L
 end
 
-with_bc(p, b) = MildewParameters(b, p.b_a, p.b_ext, p.tau_s, p.K, p.epsilon, p.latent, p.L, p.gamma_I, p.c_w, p.shed,
-                                     p.shed_severity, p.shed_power, p.cohorts, p.cohort_shedding)
+with_bc(p, b) = MildewParameters(
+    b, p.b_a, p.b_ext, p.tau_s, p.K, p.epsilon, p.latent, p.L, p.gamma_I, p.c_w, p.shed,
+    p.shed_severity, p.shed_power, p.cohorts, p.cohort_shedding
+)
 
 @testset "spatial model" begin
-    p = MildewParameters(; b_c = 0.15, b_a = 3.0, tau_s = 25.0, K = 2, epsilon = 0.1, latent = 8.0, L = 2,
-                         gamma_I = 0.02, c_w = 0.6)
-    forcing(date; w = 1.0) = SeasonForcing(; tspan = (90.0, 280.0), production = FlushProduction([date], [7.0], [1.0]),
-                                           release = ReleaseHazard(; rate = 0.3, optimum = 125.0, curvature = -0.003),
-                                           weather = t -> w)
+    p = MildewParameters(;
+        b_c = 0.15, b_a = 3.0, tau_s = 25.0, K = 2, epsilon = 0.1, latent = 8.0, L = 2,
+        gamma_I = 0.02, c_w = 0.6
+    )
+    forcing(date; w = 1.0) = SeasonForcing(;
+        tspan = (90.0, 280.0), production = FlushProduction([date], [7.0], [1.0]),
+        release = ReleaseHazard(; rate = 0.3, optimum = 125.0, curvature = -0.003),
+        weather = t -> w
+    )
     ts = (100.0, 150.0, 200.0, 280.0)
-    function agrees(ssol, stand_sols, seasons; rtol = 1e-6, atol = 1e-10)
-        return all(isapprox(ssol(s, t)[:, j], stand_sols[j](s, t); rtol, atol)
-                   for j in eachindex(stand_sols), s in 1:seasons, t in ts)
+    function agrees(ssol, stand_sols, seasons; rtol = 1.0e-6, atol = 1.0e-10)
+        return all(
+            isapprox(ssol(s, t)[:, j], stand_sols[j](s, t); rtol, atol)
+                for j in eachindex(stand_sols), s in 1:seasons, t in ts
+        )
     end
 
     @testset "dispersal field matches a dense inverse" begin
@@ -39,10 +47,10 @@ with_bc(p, b) = MildewParameters(b, p.b_a, p.b_ext, p.tau_s, p.K, p.epsilon, p.l
         A = I + (ell / h)^2 * (kron(Matrix(1.0I, ny, ny), path_laplacian(nx)) + kron(path_laplacian(ny), Matrix(1.0I, nx, nx)))
         s = reshape(collect(range(0.1, 2.0; length = nx * ny)) .^ 2, nx, ny)
         φ = dispersal_field(land, ell, s)
-        @test vec(φ) ≈ A \ vec(s) rtol = 1e-12
-        @test sum(φ) ≈ sum(s) rtol = 1e-12                       # spores are conserved
-        @test dispersal_field(land, ell, fill(0.4, nx, ny)) ≈ fill(0.4, nx, ny) rtol = 1e-12
-        @test dispersal_field(land, 0.0, s) ≈ s rtol = 1e-14       # ℓ = 0 deposits locally
+        @test vec(φ) ≈ A \ vec(s) rtol = 1.0e-12
+        @test sum(φ) ≈ sum(s) rtol = 1.0e-12                       # spores are conserved
+        @test dispersal_field(land, ell, fill(0.4, nx, ny)) ≈ fill(0.4, nx, ny) rtol = 1.0e-12
+        @test dispersal_field(land, 0.0, s) ≈ s rtol = 1.0e-14       # ℓ = 0 deposits locally
     end
 
     @testset "dispersal field approaches the K₀ kernel" begin
@@ -53,9 +61,9 @@ with_bc(p, b) = MildewParameters(b, p.b_a, p.b_ext, p.tau_s, p.K, p.epsilon, p.l
         φ = dispersal_field(land, ell, source)
         for r in (10, 15)                                         # 2ℓ and 3ℓ from the source
             @test φ[51 + r, 51] ≈ besselk0(r / ell) / (2π * ell^2) rtol = 0.02
-            @test φ[51, 51 + r] ≈ φ[51 + r, 51] rtol = 1e-10
+            @test φ[51, 51 + r] ≈ φ[51 + r, 51] rtol = 1.0e-10
         end
-        @test besselk0(1.0) ≈ 0.42102443824070834 rtol = 1e-12
+        @test besselk0(1.0) ≈ 0.42102443824070834 rtol = 1.0e-12
     end
 
     @testset "ρ = 0 gives independent stands" begin
@@ -69,8 +77,8 @@ with_bc(p, b) = MildewParameters(b, p.b_a, p.b_ext, p.tau_s, p.K, p.epsilon, p.l
         ssol = solve(SpatialMildewProblem(p, land, Dispersal(; rho = 0.0, ell = 3.0), F, C0))
         stands = [solve(MildewProblem(p, F[j, :], C0[j])) for j in 1:5]
         @test agrees(ssol, stands, 2)
-        @test winter_inoculum(ssol) ≈ reduce(vcat, permutedims.(winter_inoculum.(stands))) rtol = 1e-6
-        @test incidence(ssol, 2, 200.0) ≈ [incidence(s, 2, 200.0) for s in stands] rtol = 1e-6
+        @test winter_inoculum(ssol) ≈ reduce(vcat, permutedims.(winter_inoculum.(stands))) rtol = 1.0e-6
+        @test incidence(ssol, 2, 200.0) ≈ [incidence(s, 2, 200.0) for s in stands] rtol = 1.0e-6
         @test all(iszero, incidence(ssol, 2, 200.0)[[2]])          # no inoculum, no coupling
         g = gridded(land, incidence(ssol, 1, 280.0))
         @test isnan(g[1, 2]) && g[3, 1] == incidence(ssol, 1, 280.0)[3]
@@ -83,8 +91,8 @@ with_bc(p, b) = MildewParameters(b, p.b_a, p.b_ext, p.tau_s, p.K, p.epsilon, p.l
             ssol = solve(SpatialMildewProblem(p, land, Dispersal(; rho, ell = 2.5), [forcing(105.0), forcing(108.0)], 0.1))
             ref = solve(MildewProblem(with_bc(p, p.b_c * (1 - rho + rho * H)), [forcing(105.0), forcing(108.0)], 0.1))
             @test agrees(ssol, fill(ref, 12), 2)
-            @test regional_incidence(ssol, 2, 200.0) ≈ incidence(ref, 2, 200.0) rtol = 1e-6
-            @test regional_incidence(ssol, 2, 200.0; visible = true) ≈ visible_incidence(ref, 2, 200.0) rtol = 1e-6
+            @test regional_incidence(ssol, 2, 200.0) ≈ incidence(ref, 2, 200.0) rtol = 1.0e-6
+            @test regional_incidence(ssol, 2, 200.0; visible = true) ≈ visible_incidence(ref, 2, 200.0) rtol = 1.0e-6
         end
     end
 
@@ -93,8 +101,10 @@ with_bc(p, b) = MildewParameters(b, p.b_a, p.b_ext, p.tau_s, p.K, p.epsilon, p.l
         rho = 0.6
         land = Landscape(host; cellsize = 1.0)
         ssol = solve(SpatialMildewProblem(p, land, Dispersal(; rho, ell = 0.0), forcing(106.0), [0.1, 0.02, 0.3, 0.0]))
-        stands = [solve(MildewProblem(with_bc(p, p.b_c * (1 - rho + rho * host[k])), forcing(106.0), c))
-                  for (k, c) in zip(1:4, [0.1, 0.02, 0.3, 0.0])]
+        stands = [
+            solve(MildewProblem(with_bc(p, p.b_c * (1 - rho + rho * host[k])), forcing(106.0), c))
+                for (k, c) in zip(1:4, [0.1, 0.02, 0.3, 0.0])
+        ]
         @test agrees(ssol, stands, 1)
     end
 
@@ -109,10 +119,10 @@ with_bc(p, b) = MildewParameters(b, p.b_a, p.b_ext, p.tau_s, p.K, p.epsilon, p.l
         @test inc[2] > 0 && issorted(inc; rev = true)              # falls away from the source
         @test incidence(far, 4, 280.0)[15] > incidence(near, 4, 280.0)[15]
         @test incidence(far, 4, 280.0)[10] > incidence(far, 1, 280.0)[10]  # it advances
-        @test all(s -> minimum(s(4, 280.0)) > -1e-10, (isolated, near, far))
+        @test all(s -> minimum(s(4, 280.0)) > -1.0e-10, (isolated, near, far))
         @test size(winter_inoculum(far)) == (30, 4)
         @test all(≥(0), leaf_area(far, 2, 150.0))
-        @test visible_incidence(far, 2, 280.0; latent_visible = 1.0) ≈ incidence(far, 2, 280.0) rtol = 1e-10
+        @test visible_incidence(far, 2, 280.0; latent_visible = 1.0) ≈ incidence(far, 2, 280.0) rtol = 1.0e-10
     end
 
     @testset "argument checks" begin
@@ -128,9 +138,13 @@ with_bc(p, b) = MildewParameters(b, p.b_a, p.b_ext, p.tau_s, p.K, p.epsilon, p.l
         @test_throws ArgumentError SpatialMildewProblem(p, land, d, forcing(100.0), [0.1, 0.1])
         @test_throws ArgumentError SpatialMildewProblem(p, land, d, forcing(100.0), -0.1)
         @test_throws ArgumentError SpatialMildewProblem(p, land, d, fill(forcing(100.0), 3, 1), 0.1)
-        bad = [forcing(100.0); forcing(100.0); forcing(100.0);
-               SeasonForcing(; tspan = (90.0, 270.0), production = FlushProduction([100.0], [7.0], [1.0]),
-                             release = ReleaseHazard(; rate = 0.3, optimum = 125.0, curvature = -0.003))]
+        bad = [
+            forcing(100.0); forcing(100.0); forcing(100.0);
+            SeasonForcing(;
+                tspan = (90.0, 270.0), production = FlushProduction([100.0], [7.0], [1.0]),
+                release = ReleaseHazard(; rate = 0.3, optimum = 125.0, curvature = -0.003)
+            )
+        ]
         @test_throws ArgumentError SpatialMildewProblem(p, land, d, reshape(bad, 4, 1), 0.1)
         @test_throws ArgumentError gridded(land, [1.0, 2.0])
         @test_throws ArgumentError dispersal_field(land, 1.0, ones(3, 3))

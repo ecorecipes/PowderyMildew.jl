@@ -131,8 +131,10 @@ struct SpatialMildewProblem{F}
     dispersal::Dispersal
     forcings::Matrix{F}
     C0::Vector{Float64}
-    function SpatialMildewProblem(p::MildewParameters, land::Landscape, dispersal::Dispersal,
-                                  forcings::AbstractMatrix, C0::AbstractVector)
+    function SpatialMildewProblem(
+            p::MildewParameters, land::Landscape, dispersal::Dispersal,
+            forcings::AbstractMatrix, C0::AbstractVector
+        )
         n = nstands(land)
         size(forcings, 1) == n ||
             throw(ArgumentError("forcings needs one row per stand ($n), got $(size(forcings, 1))"))
@@ -161,7 +163,7 @@ end
 
 nseasons(prob::SpatialMildewProblem) = size(prob.forcings, 2)
 
-struct SpatialRHS{F,FA}
+struct SpatialRHS{F, FA}
     p::MildewParameters
     land::Landscape
     rho::Float64
@@ -200,7 +202,7 @@ in [`MildewSolution`](@ref). [`leaf_area`](@ref), [`incidence`](@ref) and
 [`visible_incidence`](@ref) return one value per stand ([`gridded`](@ref) maps them back), and
 [`regional_incidence`](@ref) the host-weighted mean.
 """
-struct SpatialMildewSolution{P,S}
+struct SpatialMildewSolution{P, S}
     prob::P
     seasons::Vector{S}
     winter::Matrix{Float64}
@@ -221,7 +223,7 @@ Integrate each season of `prob` over all stands at once, with the airborne field
 right-hand-side evaluation from one sparse Cholesky factorisation, and apply each stand's winter
 map between seasons. Returns a [`SpatialMildewSolution`](@ref).
 """
-function CommonSolve.solve(prob::SpatialMildewProblem; alg = Tsit5(), abstol = 1e-12, reltol = 1e-10)
+function CommonSolve.solve(prob::SpatialMildewProblem; alg = Tsit5(), abstol = 1.0e-12, reltol = 1.0e-10)
     p, land = prob.p, prob.land
     ns, n = nstate(p), nstands(land)
     factor = cholesky(dispersal_operator(land, prob.dispersal.ell))
@@ -263,8 +265,10 @@ function incidence(sol::SpatialMildewSolution, season::Integer, t::Real; cohort 
     return [stand_incidence(p, view(U, :, j), cohort) for j in axes(U, 2)]
 end
 
-function visible_incidence(sol::SpatialMildewSolution, season::Integer, t::Real; latent_visible::Real = 0.0,
-                           cohort = nothing)
+function visible_incidence(
+        sol::SpatialMildewSolution, season::Integer, t::Real; latent_visible::Real = 0.0,
+        cohort = nothing
+    )
     check_latent_visible(latent_visible)
     p, U = sol.prob.p, sol(season, t)
     check_cohort(p, cohort)
@@ -284,8 +288,10 @@ The share of all the region's leaves on day `t` of `season` that are infected, w
 stand by its host density; with `visible = true`, the share with visible mildew as in
 [`visible_incidence`](@ref).
 """
-function regional_incidence(sol::SpatialMildewSolution, season::Integer, t::Real; visible::Bool = false,
-                            latent_visible::Real = 0.0)
+function regional_incidence(
+        sol::SpatialMildewSolution, season::Integer, t::Real; visible::Bool = false,
+        latent_visible::Real = 0.0
+    )
     check_latent_visible(latent_visible)
     p, U, land = sol.prob.p, sol(season, t), sol.prob.land
     leaves = sick = 0.0

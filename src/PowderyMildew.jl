@@ -23,17 +23,17 @@ using SparseArrays: sparse
 export solve
 export PowderyMildewError, SolverError
 export HamelinParameters, HamelinProblem, HamelinSolution, nspecies, between_season,
-       frequency, incidence,
-       coexistence_chi, frequency_loglikelihood
+    frequency, incidence,
+    coexistence_chi, frequency_loglikelihood
 export MildewParameters, SeasonForcing, MildewProblem, MildewSolution, FlushProduction,
-       ReleaseHazard, DailySeries,
-       FungicideSchedule, degree_day_rate,
-       beta_response, leaf_area, visible_incidence, infected_area, winter_inoculum
+    ReleaseHazard, DailySeries,
+    FungicideSchedule, degree_day_rate,
+    beta_response, leaf_area, visible_incidence, infected_area, winter_inoculum
 export Landscape, nstands, gridded, Dispersal, dispersal_field, SpatialMildewProblem,
-       SpatialMildewSolution,
-       regional_incidence
+    SpatialMildewSolution,
+    regional_incidence
 export SprayAction, ManagedMildewProblem, mildew_utility, mildew_decision_problem,
-       mildew_monitoring_study
+    mildew_monitoring_study
 
 include("errors.jl")
 include("hamelin.jl")

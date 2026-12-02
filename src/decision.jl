@@ -25,9 +25,11 @@ struct SprayAction <: AbstractEcologicalAction
     schedule::FungicideSchedule
     cost_per_spray::Float64
     fixed_cost::Float64
-    stands::Union{Nothing,Vector{Int}}
-    function SprayAction(name::Symbol, schedule::FungicideSchedule, cost_per_spray::Real,
-                         fixed_cost::Real, stands::Union{Nothing,AbstractVector{<:Integer}})
+    stands::Union{Nothing, Vector{Int}}
+    function SprayAction(
+            name::Symbol, schedule::FungicideSchedule, cost_per_spray::Real,
+            fixed_cost::Real, stands::Union{Nothing, AbstractVector{<:Integer}}
+        )
         cps = Float64(cost_per_spray)
         fc = Float64(fixed_cost)
         (isfinite(cps) && cps >= 0.0) ||
@@ -46,18 +48,24 @@ struct SprayAction <: AbstractEcologicalAction
     end
 end
 
-function SprayAction(schedule::FungicideSchedule; name::Symbol=:spray,
-                     cost_per_spray::Real=0.0, fixed_cost::Real=0.0,
-                     stands::Union{Nothing,AbstractVector{<:Integer}}=nothing)
+function SprayAction(
+        schedule::FungicideSchedule; name::Symbol = :spray,
+        cost_per_spray::Real = 0.0, fixed_cost::Real = 0.0,
+        stands::Union{Nothing, AbstractVector{<:Integer}} = nothing
+    )
     return SprayAction(name, schedule, cost_per_spray, fixed_cost, stands)
 end
 
-function SprayAction(dates::AbstractVector{<:Real}; efficacy::Real, decay::Real,
-                     name::Symbol=:spray, cost_per_spray::Real=0.0,
-                     fixed_cost::Real=0.0,
-                     stands::Union{Nothing,AbstractVector{<:Integer}}=nothing)
-    return SprayAction(FungicideSchedule(dates; efficacy, decay); name, cost_per_spray,
-                       fixed_cost, stands)
+function SprayAction(
+        dates::AbstractVector{<:Real}; efficacy::Real, decay::Real,
+        name::Symbol = :spray, cost_per_spray::Real = 0.0,
+        fixed_cost::Real = 0.0,
+        stands::Union{Nothing, AbstractVector{<:Integer}} = nothing
+    )
+    return SprayAction(
+        FungicideSchedule(dates; efficacy, decay); name, cost_per_spray,
+        fixed_cost, stands
+    )
 end
 
 """
@@ -68,13 +76,19 @@ fungicide application cost. Returned by `EcologicalInterfaces.apply_action(prob,
 Calling `EcologicalInterfaces.outcome` populates `n_sprays` and `spray_cost` alongside all
 standard mildew outcomes.
 """
-struct ManagedMildewProblem{P<:Union{MildewProblem,SpatialMildewProblem}}
+struct ManagedMildewProblem{P <: Union{MildewProblem, SpatialMildewProblem}}
     prob::P
     n_sprays::Float64
     spray_cost::Float64
-    function ManagedMildewProblem(prob::P, n_sprays::Real,
-                                  spray_cost::Real) where {P<:Union{MildewProblem,
-                                                                    SpatialMildewProblem}}
+    function ManagedMildewProblem(
+            prob::P, n_sprays::Real,
+            spray_cost::Real
+        ) where {
+            P <: Union{
+                MildewProblem,
+                SpatialMildewProblem,
+            },
+        }
         ns = Float64(n_sprays)
         sc = Float64(spray_cost)
         (isfinite(ns) && ns >= 0.0) ||
@@ -85,8 +99,10 @@ struct ManagedMildewProblem{P<:Union{MildewProblem,SpatialMildewProblem}}
     end
 end
 
-function ManagedMildewProblem(prob::Union{MildewProblem,SpatialMildewProblem};
-                              n_sprays::Real=0.0, spray_cost::Real=0.0)
+function ManagedMildewProblem(
+        prob::Union{MildewProblem, SpatialMildewProblem};
+        n_sprays::Real = 0.0, spray_cost::Real = 0.0
+    )
     return ManagedMildewProblem(prob, n_sprays, spray_cost)
 end
 
@@ -111,11 +127,15 @@ balancing powdery mildew disease severity / yield loss against fungicide spray c
 
 Pass `fn = o -> ...` for a custom scalar utility. Requires `using DecisionAnalysis`.
 """
-function mildew_utility(; severity_metric::Symbol=:mean_severity, yield_value::Real=1.0,
-                        damage_weight::Real=1.0, cost_weight::Real=1.0, fn=nothing)
+function mildew_utility(;
+        severity_metric::Symbol = :mean_severity, yield_value::Real = 1.0,
+        damage_weight::Real = 1.0, cost_weight::Real = 1.0, fn = nothing
+    )
     ext = _require_da_ext(:mildew_utility)
-    return ext._mildew_utility(; severity_metric, yield_value, damage_weight, cost_weight,
-                               fn)
+    return ext._mildew_utility(;
+        severity_metric, yield_value, damage_weight, cost_weight,
+        fn
+    )
 end
 
 """
@@ -130,17 +150,21 @@ Build a `DecisionAnalysis.DecisionProblem` for a [`MildewProblem`](@ref),
 by running `DecisionAnalysis.outcomes` across `actions` and parameter `draws` with seeded
 common random numbers (CRN). Requires `using DecisionAnalysis`.
 """
-function mildew_decision_problem(prob, actions, draws;
-                                 utility=nothing,
-                                 severity_metric::Symbol=:mean_severity,
-                                 yield_value::Real=1.0, damage_weight::Real=1.0,
-                                 cost_weight::Real=1.0, replicates::Integer=1,
-                                 seed::Integer=1, baseline=nothing, feasible=nothing,
-                                 belief=nothing)
+function mildew_decision_problem(
+        prob, actions, draws;
+        utility = nothing,
+        severity_metric::Symbol = :mean_severity,
+        yield_value::Real = 1.0, damage_weight::Real = 1.0,
+        cost_weight::Real = 1.0, replicates::Integer = 1,
+        seed::Integer = 1, baseline = nothing, feasible = nothing,
+        belief = nothing
+    )
     ext = _require_da_ext(:mildew_decision_problem)
-    return ext._mildew_decision_problem(prob, actions, draws; utility, severity_metric,
-                                        yield_value, damage_weight, cost_weight, replicates,
-                                        seed, baseline, feasible, belief)
+    return ext._mildew_decision_problem(
+        prob, actions, draws; utility, severity_metric,
+        yield_value, damage_weight, cost_weight, replicates,
+        seed, baseline, feasible, belief
+    )
 end
 
 """
@@ -157,10 +181,14 @@ Supports `DecisionAnalysis.simulate_study`, exact binomial
 `DecisionAnalysis.study_loglikelihood`, and `DecisionAnalysis.SummaryStatistics` for EVSI.
 Requires `using DecisionAnalysis`.
 """
-function mildew_monitoring_study(prob; season::Integer=1, days,
-                                 leaves_per_day::Integer=50, visible::Bool=true,
-                                 latent_visible::Real=0.0, species::Integer=1)
+function mildew_monitoring_study(
+        prob; season::Integer = 1, days,
+        leaves_per_day::Integer = 50, visible::Bool = true,
+        latent_visible::Real = 0.0, species::Integer = 1
+    )
     ext = _require_da_ext(:mildew_monitoring_study)
-    return ext._mildew_monitoring_study(prob; season, days, leaves_per_day, visible,
-                                        latent_visible, species)
+    return ext._mildew_monitoring_study(
+        prob; season, days, leaves_per_day, visible,
+        latent_visible, species
+    )
 end

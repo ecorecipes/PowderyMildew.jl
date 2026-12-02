@@ -27,8 +27,10 @@ struct HamelinParameters
     alpha::Float64
     S0::Float64
     season_length::Float64
-    function HamelinParameters(beta::Vector{Float64}, chi::Vector{Float64}, alpha::Float64,
-                               S0::Float64, season_length::Float64)
+    function HamelinParameters(
+            beta::Vector{Float64}, chi::Vector{Float64}, alpha::Float64,
+            S0::Float64, season_length::Float64
+        )
         n = length(beta)
         n ≥ 1 || throw(ArgumentError("beta must have at least one species"))
         length(chi) == n ||
@@ -44,8 +46,10 @@ struct HamelinParameters
 end
 
 function HamelinParameters(; beta, chi, alpha = 0.0, S0 = 1.0, season_length = 200.0)
-    return HamelinParameters(collect(Float64, beta), collect(Float64, chi), Float64(alpha), Float64(S0),
-                             Float64(season_length))
+    return HamelinParameters(
+        collect(Float64, beta), collect(Float64, chi), Float64(alpha), Float64(S0),
+        Float64(season_length)
+    )
 end
 
 """
@@ -142,7 +146,7 @@ end
 Integrate each season of `prob` with the ODE solver `alg` and apply [`between_season`](@ref)
 between seasons. Returns a [`HamelinSolution`](@ref).
 """
-function CommonSolve.solve(prob::HamelinProblem; alg = Tsit5(), abstol = 1e-12, reltol = 1e-10)
+function CommonSolve.solve(prob::HamelinProblem; alg = Tsit5(), abstol = 1.0e-12, reltol = 1.0e-10)
     p = prob.p
     seasons = [solve_season(p, copy(prob.u0), alg, abstol, reltol)]
     for _ in 2:prob.seasons
@@ -194,7 +198,7 @@ ignored). Hamelin et al. (2016) inferred χ this way, under a coexistence-equili
 assumption, rather than from winter observations. With `H = -log(1 - Σ I0 / S0)` and `Iᵢ(τ)`
 the end-of-season densities, `χᵢ = H I0ᵢ / (Σⱼ I0ⱼ Iᵢ(τ))`.
 """
-function coexistence_chi(p::HamelinParameters, I0; alg = Vern9(), abstol = 1e-14, reltol = 1e-13)
+function coexistence_chi(p::HamelinParameters, I0; alg = Vern9(), abstol = 1.0e-14, reltol = 1.0e-13)
     length(I0) == nspecies(p) ||
         throw(ArgumentError("I0 must have one entry per species ($(nspecies(p))), got $(length(I0))"))
     all(>(0), I0) || throw(ArgumentError("every species must be present for coexistence, got I0 = $I0"))
@@ -215,9 +219,11 @@ with probability [`frequency`](@ref). `sampled` counts identified single infecti
 leaves examined. It is `-Inf` when an observed count is impossible, including when no leaf
 is infected.
 """
-function frequency_loglikelihood(sol::HamelinSolution, season::AbstractVector{<:Integer}, t::AbstractVector,
-                                 sampled::AbstractVector{<:Integer}, alphitoides::AbstractVector{<:Integer};
-                                 species::Integer = 1)
+function frequency_loglikelihood(
+        sol::HamelinSolution, season::AbstractVector{<:Integer}, t::AbstractVector,
+        sampled::AbstractVector{<:Integer}, alphitoides::AbstractVector{<:Integer};
+        species::Integer = 1
+    )
     K = length(season)
     length(t) == length(sampled) == length(alphitoides) == K ||
         throw(ArgumentError("season, t, sampled and alphitoides must have the same length"))

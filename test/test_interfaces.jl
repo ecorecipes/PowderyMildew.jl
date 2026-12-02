@@ -1,12 +1,14 @@
 using EcologicalInterfaces: AbstractEcologicalAction, NoIntervention, no_intervention,
-                            with_parameters, apply_action, simulate, outcome
+    with_parameters, apply_action, simulate, outcome
 using Random: Xoshiro
 
 @testset "EcologicalInterfaces adapter" begin
     @testset "MildewProblem" begin
         p = MildewParameters(; b_c = 0.2, b_a = 0.5, b_ext = 0.01, gamma_I = 0.05, c_w = 1.0)
-        f = SeasonForcing(; tspan = (0.0, 60.0), leaves0 = 1.0,
-                          release = ReleaseHazard(; rate = 0.1, optimum = 20.0, curvature = -0.01))
+        f = SeasonForcing(;
+            tspan = (0.0, 60.0), leaves0 = 1.0,
+            release = ReleaseHazard(; rate = 0.1, optimum = 20.0, curvature = -0.01)
+        )
         prob = MildewProblem(p, f, 0.2)
 
         # with_parameters does not mutate prob
@@ -81,8 +83,10 @@ using Random: Xoshiro
         land = Landscape([1.0 0.5; 0.0 0.8]; cellsize = 2.0)
         disp = Dispersal(; rho = 0.2, ell = 3.0)
         p = MildewParameters(; b_c = 0.2, b_a = 0.3, b_ext = 0.01, gamma_I = 0.05)
-        f = SeasonForcing(; tspan = (0.0, 40.0), leaves0 = 1.0,
-                          release = ReleaseHazard(; rate = 0.1, optimum = 15.0, curvature = -0.01))
+        f = SeasonForcing(;
+            tspan = (0.0, 40.0), leaves0 = 1.0,
+            release = ReleaseHazard(; rate = 0.1, optimum = 15.0, curvature = -0.01)
+        )
         prob = SpatialMildewProblem(p, land, disp, f, 0.1)
 
         p2 = with_parameters(prob, (b_c = 0.35, rho = 0.5))
